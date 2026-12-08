@@ -58,16 +58,17 @@ const U = require('./bot/util'), T = require('./bot/ta'), MC = require('./bot/mo
   assert.ok(!rk.ok && rk.checks.some(c => c.name === 'Verlust-Bremse' && !c.ok), 'ab 20 % Rückgang Pause');
   assert.ok(E.snapshot().perf && E.snapshot().perf.status, 'Leistungs-Check im Snapshot');
   // Euro-Limits (5 €/Trade, 10 €/Tag, max. 3 Trades) – wie trader-budget/trader-risk
-  const C0 = E.cfg(); assert.equal(C0.riskMode, 'eur'); assert.equal(C0.riskCcy, 'USD'); assert.equal(C0.riskEur, 200); assert.equal(C0.maxDailyLossEur, 300); assert.equal(C0.maxTradesDay, 10);
-  // Prop-Firma: 200 $ je Trade, 300 $ je Tag
+  const C0 = E.cfg(); assert.equal(C0.riskMode, 'eur'); assert.equal(C0.riskCcy, 'USD'); assert.equal(C0.riskEur, 200); assert.equal(C0.maxDailyLossEur, 200); assert.equal(C0.maxTradesDay, 10);
+  // Prop-Firma: 200 $ je Trade, 200 $ je Tag
   { const PB2 = v => B.ccyToEur(v, 'USD'), tm0 = { bt: { winrate: .3, avgW: 3, avgL: 1 } }, cx = { cfg: C0, eq: 100000 }, lim = B.ccyToEur(200, 'USD');
     const g = H2.budget('XAUUSD', { risk: 37, entry: 3757 }, tm0, cx); assert.ok(g.ok && g.riskEur <= lim + 1e-6, 'Gold mit 200 $ handelbar, nie mehr als 200 $');
     const bP = { cfg: C0, acc: { dayStart: { eq: 1e5 }, orders: [] }, eq: 1e5, positions: [], open: true, dd: 0 }, aP = ['ETHUSD', { dir: 1, tf: '1h' }, { risk: 32 }, { adj: { evR: .3 }, edge: .3, bt: { n: 30 } }, { bias: .5 }, {}];
     const ck = (own, nr) => H2.risiko(...aP, { ...bP, own: { realizedLoss: 0, openRisk: 0, entriesToday: 0, symsToday: [], ...own }, newRisk: nr });
     assert.ok(ck({}, g.riskEur).ok, 'erster 200-$-Trade erlaubt');
-    const r2 = ck({ openRisk: g.riskEur }, g.riskEur); assert.ok(!r2.ok && /300 \$/.test(JSON.stringify(r2)), '2. voller Trade sprengt 300 $ Tageslimit');
-    assert.ok(!ck({ realizedLoss: PB2(250) }, PB2(60)).ok, '250 $ Verlust + 60 $ > 300 $ → Stopp');
-    assert.ok(ck({ realizedLoss: PB2(200) }, PB2(99)).ok, '200 $ Verlust + 99 $ ≤ 300 $ → erlaubt'); }
+    const r2 = ck({ openRisk: g.riskEur }, g.riskEur); assert.ok(!r2.ok && /200 \$/.test(JSON.stringify(r2)), '2. voller Trade sprengt 200 $ Tageslimit');
+    assert.ok(!ck({ realizedLoss: PB2(150) }, PB2(60)).ok, '150 $ Verlust + 60 $ > 200 $ → Stopp');
+    assert.ok(!ck({ realizedLoss: PB2(200) }, PB2(5)).ok, 'nach einem vollen Verlust (200 $) ist der Tag vorbei');
+    assert.ok(ck({ realizedLoss: PB2(100) }, PB2(99)).ok, '100 $ Verlust + 99 $ ≤ 200 $ → erlaubt'); }
   const C = { ...C0, riskCcy: 'EUR', riskEur: 5, maxDailyLossEur: 10 };
   const ctxE = { cfg: C, eq: 100000 }, tmE = { bt: { winrate: .3, avgW: 3, avgL: 1 } };
   const bGold = H2.budget('XAUUSD', { risk: 37, entry: 3757 }, tmE, ctxE); assert.ok(!bGold.ok, 'Gold bei 5 € nicht handelbar (Min-Lot zu groß)'); assert.match(bGold.t, /kleinste Größe/);
