@@ -230,99 +230,146 @@ main{padding:calc(var(--safe-t) + 10px) 14px calc(86px + var(--safe-b));max-widt
 .plan .facts{grid-template-columns:repeat(auto-fill,minmax(98px,1fr))}
 
 /* ==========================================================================
-   GLAS-DESIGN v3 · Aurora-Hintergrund + Milchglas-Karten mit Lichtkanten
+   DESIGN v4 · „Terminal“
+   Ruhige, tiefe Tinte statt bunter Aurora. Eine starke Stelle: das Tagesbudget
+   (Prop-Wächter) oben im Cockpit. Zahlen in Geist Mono, Überschriften in
+   Bricolage Grotesque, Fließtext in Geist. Orange nur für den Kern & aktive Navigation.
    ========================================================================== */
+@font-face{font-family:"Geist";src:url(fonts/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(fonts/geist-mono.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Bricolage";src:url(fonts/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
 :root{
-  --glass:linear-gradient(145deg,rgba(255,255,255,.085),rgba(255,255,255,.025) 55%,rgba(255,255,255,.04));
-  --glass-in:rgba(255,255,255,.045);--glass-in2:rgba(255,255,255,.07);
-  --edge:rgba(255,255,255,.14);--edge2:rgba(255,255,255,.22);
-  --blur:blur(26px) saturate(170%);
-  --gsh:0 20px 60px -12px rgba(0,0,0,.55),0 2px 0 rgba(255,255,255,.06) inset,0 -1px 0 rgba(0,0,0,.25) inset;
-  --r:24px;--r2:16px;
+  --ink:#070b14;--s1:#0d1322;--s2:#121a2c;--s3:#18223a;--line:#1d2740;--line2:#2a3654;
+  --tx:#eaf0fa;--tx2:#a9b4cc;--tx3:#6f7c99;
+  --up:#34e0a1;--dn:#ff5c7a;--warn:#ffb547;--core:#ff7a3d;--gold:#f2c35b;--ind:#8796ff;--cyan:#5fd4ff;
+  --mono:"Geist Mono",ui-monospace,Menlo,monospace;--disp:"Bricolage","Geist",system-ui,sans-serif;
+  --r:20px;--r2:12px;--sh:0 1px 0 rgba(255,255,255,.035) inset,0 24px 48px -28px rgba(0,0,0,.8);
 }
-html{background:#04060c}body{background:transparent!important}
-/* Aurora: langsam treibende Farbflächen hinter dem Glas */
-body::before,body::after{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;will-change:transform}
-body::before{background:
-  radial-gradient(30% 36% at 24% 26%,rgba(255,122,61,.38),rgba(255,122,61,.12) 45%,transparent 72%),
-  radial-gradient(32% 38% at 80% 20%,rgba(76,141,255,.36),rgba(76,141,255,.10) 45%,transparent 72%),
-  radial-gradient(28% 32% at 68% 76%,rgba(155,123,255,.30),rgba(155,123,255,.08) 45%,transparent 72%),
-  radial-gradient(26% 30% at 26% 80%,rgba(56,212,255,.22),transparent 72%);
-  animation:aurora 38s ease-in-out infinite alternate}
-body::after{background:radial-gradient(22% 26% at 50% 50%,rgba(245,196,81,.16),transparent 70%),radial-gradient(18% 22% at 88% 56%,rgba(47,210,122,.14),transparent 70%);animation:aurora2 52s ease-in-out infinite alternate}
-@keyframes aurora{0%{transform:translate(0,0) rotate(0) scale(1)}50%{transform:translate(4%,-3%) rotate(8deg) scale(1.08)}100%{transform:translate(-4%,3%) rotate(-6deg) scale(1.02)}}
-@keyframes aurora2{0%{transform:translate(0,0)}100%{transform:translate(-8%,6%) scale(1.15)}}
-/* feines Rauschen gegen Farbstufen */
-main::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+html{background:var(--ink)}
+html,body{font-family:"Geist",-apple-system,"Segoe UI",system-ui,sans-serif;font-size:14px;letter-spacing:-.005em}
+body{background:radial-gradient(1200px 520px at 70% -220px,rgba(135,150,255,.13),transparent 70%),radial-gradient(800px 420px at 0% -120px,rgba(255,122,61,.09),transparent 70%),var(--ink) no-repeat!important}
+.num,.mono,.val,.tbl td,.kpi .v,.fact .v,.lrow,.ticker{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 
-/* ---------- Glas-Karten ---------- */
-.card,.kpi,.stage,.lockbox,.tabs,.side,.sheet .in,.toast{
-  background:var(--glass);border:1px solid var(--edge);box-shadow:var(--gsh);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
-.card,.kpi,.stage{position:relative;isolation:isolate}
-/* Lichtkante: Verlaufsrahmen oben-links hell, unten-rechts farbig */
-.card::after,.kpi::after,.stage::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:1;
-  background:linear-gradient(140deg,rgba(255,255,255,.38),rgba(255,255,255,.04) 35%,rgba(255,255,255,0) 60%,rgba(255,150,90,.28));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-/* Glanz-Reflex oben */
-.card::before,.kpi::before{content:"";position:absolute;left:0;right:0;top:0;height:55%;border-radius:inherit;pointer-events:none;z-index:0;
-  background:linear-gradient(180deg,rgba(255,255,255,.07),transparent);mask-image:linear-gradient(180deg,#000,transparent);-webkit-mask-image:linear-gradient(180deg,#000,transparent)}
-.card>*,.kpi>*{position:relative;z-index:2}
-.card{border-radius:var(--r);padding:18px}
-.card h2{color:rgba(233,238,251,.78)}
-@media (hover:hover){.card,.kpi{transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
-  .card:hover,.kpi:hover{transform:translateY(-2px);box-shadow:0 30px 70px -14px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06),0 2px 0 rgba(255,255,255,.08) inset}}
+/* ---------- Flächen ---------- */
+.card,.kpi,.stage,.lockbox,.sheet .in,.toast{background:var(--s1);border:1px solid var(--line);box-shadow:var(--sh);backdrop-filter:none;-webkit-backdrop-filter:none}
+.card{border-radius:var(--r);padding:18px 18px 16px}
+.card h2{font:600 15px/1.25 var(--disp);letter-spacing:-.01em;text-transform:none;color:var(--tx);margin:0 0 14px}
+.card h2 small{font:400 12px "Geist",sans-serif;color:var(--tx3)}
+.card h3{font:600 12.5px "Geist",sans-serif;letter-spacing:0;text-transform:none;color:var(--tx2);margin:16px 0 8px}
+.item,.fact,.prob,.tf,.chk,.newsi,.decision,.empty{background:var(--s2);border:1px solid var(--line);box-shadow:none}
+.item,.newsi{border-radius:14px}.fact,.tf{border-radius:12px}.prob{border-radius:14px}
+.item:hover,.newsi:hover{background:var(--s3)}
+.item.win,.item.loss,.item.open,.item.skip,.item.order,.item.cfg{border-left-width:3px}
+.empty{border-style:dashed;color:var(--tx3)}
+.fact .l,.kpi .l,.tf .l,.prob .n,.tbl th,.lrow span,.ladder .cap{text-transform:none;letter-spacing:0;font-weight:500;font-size:11.5px;color:var(--tx3)}
+.tbl th{border-bottom-color:var(--line)}.tbl td{border-bottom-color:rgba(29,39,64,.6)}
+.tbl tr.click:hover td{background:var(--s2)}
+
+/* ---------- Kopf ---------- */
+.top{padding:2px 2px 10px}
+.brand{font:700 18px var(--disp);letter-spacing:-.02em}
+.brand .dot{width:26px;height:26px;border-radius:8px;background:conic-gradient(from 200deg,#ffb36b,#ff7a3d,#c2421b,#ffb36b);box-shadow:0 0 0 1px rgba(255,255,255,.12) inset,0 6px 18px -4px rgba(255,122,61,.7)}
+.brand small{text-transform:none;letter-spacing:0;font:500 11.5px "Geist",sans-serif;color:var(--tx3)}
+.pill{background:var(--s1);border:1px solid var(--line);color:var(--tx2);font-weight:500;font-size:12px;padding:5px 11px;backdrop-filter:none}
+.pill i{width:6px;height:6px;box-shadow:none!important}
+.pill.sim{color:#ffd59a}
+.disc{text-transform:none;letter-spacing:0;font-size:11.5px;color:var(--tx3);margin:0 2px 14px}
+
+/* ---------- Prop-Wächter: Tagesbudget ---------- */
+.guard{display:grid;grid-template-columns:1fr;gap:1px;border-radius:24px;overflow:hidden;border:1px solid var(--line2);background:var(--line);box-shadow:0 30px 60px -36px rgba(0,0,0,.9)}
+.guard[hidden]{display:none}
+.gd-main{padding:20px 20px 16px;background:linear-gradient(180deg,#111a30,#0d1322)}
+.gd-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.gd-head h2{margin:0;font:650 20px/1.1 var(--disp);letter-spacing:-.02em}
+.gd-head p{margin:6px 0 0;color:var(--tx2);font-size:13px;max-width:52ch}
+.gd-free{text-align:right;flex:none}
+.gd-free b{display:block;font:700 clamp(30px,6vw,46px)/1 var(--disp);letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--up)}
+.gd-free.wn b{color:var(--warn)}.gd-free.dn b{color:var(--dn)}
+.gd-free span{font-size:12px;color:var(--tx3)}
+.gd-bar{position:relative;display:flex;height:16px;margin:18px 0 12px;border-radius:99px;background:repeating-linear-gradient(135deg,rgba(52,224,161,.16) 0 6px,rgba(52,224,161,.08) 6px 12px);box-shadow:0 0 0 1px rgba(52,224,161,.25) inset;overflow:hidden}
+.gd-bar i{display:block;height:100%;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.gd-bar i.r{background:linear-gradient(90deg,#ff3f66,#ff5c7a)}
+.gd-bar i.o{background:linear-gradient(90deg,#ffa531,#ffb547)}
+.gd-bar .tk{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink);opacity:.9}
+.gd-leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--tx3)}
+.gd-leg b{color:var(--tx);font:600 12.5px var(--mono);margin-left:4px}
+.gd-leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.gd-leg i.r{background:var(--dn)}.gd-leg i.o{background:var(--warn)}.gd-leg i.f{background:rgba(52,224,161,.5)}
+.gd-state{display:flex;align-items:center;gap:8px;margin-top:14px;padding:9px 12px;border-radius:12px;font-size:13px;font-weight:500;background:rgba(52,224,161,.08);color:#a8f3d4}
+.gd-state i{width:8px;height:8px;border-radius:50%;background:var(--up);flex:none}
+.gd-state.wn{background:rgba(255,181,71,.09);color:#ffd79c}.gd-state.wn i{background:var(--warn)}
+.gd-state.bad{background:rgba(255,92,122,.1);color:#ffb1c0}.gd-state.bad i{background:var(--dn)}
+.gd-side{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line)}
+.gd-side>div{background:var(--s1);padding:14px 16px}
+.gd-side span{display:block;font-size:11.5px;color:var(--tx3)}
+.gd-side b{display:block;margin-top:4px;font:600 17px var(--mono);letter-spacing:-.03em;white-space:nowrap}
 
 /* ---------- KPI ---------- */
-.kpi{border-radius:20px;padding:14px 15px}
-.kpi .v{font-size:22px;background:linear-gradient(180deg,#fff,#c9d3ea);-webkit-background-clip:text;background-clip:text;color:transparent}
-.kpi .v.up{background:linear-gradient(180deg,#9dffc9,#2fd27a);-webkit-background-clip:text;background-clip:text}
-.kpi .v.dn{background:linear-gradient(180deg,#ffb3b5,#ff5a5f);-webkit-background-clip:text;background-clip:text}
-.kpi canvas{z-index:1!important;opacity:.75}
+.kpi{border-radius:16px;padding:13px 14px;background:var(--s1)}
+.kpi .v{font-size:19px;font-weight:600;color:var(--tx);background:none;-webkit-text-fill-color:currentColor}
+.kpi .v.up{color:var(--up)}.kpi .v.dn{color:var(--dn)}
+.kpi canvas{opacity:.55}
 
-/* ---------- Bühne ---------- */
-.stage{border-radius:28px;background:radial-gradient(60% 45% at 50% 18%,rgba(255,122,61,.28),transparent 70%),var(--glass)}
-.stage::before{opacity:.6}
-.tier::after{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.02));border-top:1px solid rgba(255,255,255,.35);box-shadow:0 10px 30px rgba(0,0,0,.35),0 0 20px rgba(245,196,81,.12);backdrop-filter:blur(6px)}
-.bot .lbl{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.hbar{background:var(--glass-in);border-color:var(--edge);border-radius:18px}
-.plaque{box-shadow:0 6px 24px rgba(245,196,81,.45),inset 0 1px 0 rgba(255,255,255,.6)}
-.ticker{background:rgba(10,13,22,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+/* ---------- Bühne (11 Helfer) ---------- */
+.stage{border-radius:24px;background:radial-gradient(50% 34% at 50% 16%,rgba(255,122,61,.2),transparent 72%),linear-gradient(180deg,#0f1628,#0b101d);border-color:var(--line)}
+.stage::before{opacity:.35}
+.stagehd .tt{text-transform:none;letter-spacing:0;font:500 12px "Geist",sans-serif}
+.stagehd .big{font:600 15px var(--disp);letter-spacing:-.01em}
+.plaque{letter-spacing:.14em;font-size:10px;box-shadow:0 6px 20px -6px rgba(242,195,91,.6)}
+.ticker{background:var(--ink);border-color:rgba(242,195,91,.4)}
+.tier::after{background:linear-gradient(180deg,rgba(135,150,255,.14),rgba(135,150,255,0));border-top:1px solid rgba(135,150,255,.35);box-shadow:none;backdrop-filter:none}
+.bot .lbl{background:var(--s2);border-color:var(--line2);letter-spacing:.04em;text-transform:none;font:600 10px "Geist",sans-serif;color:var(--tx2);backdrop-filter:none}
+.hbar{background:var(--s2);border:1px solid var(--line);border-radius:14px}
+.state{text-transform:none;letter-spacing:0;font-weight:600;font-size:11px}
 
-/* ---------- Innenflächen (ohne eigenes Blur – günstiger, wirkt trotzdem gläsern) ---------- */
-.item,.fact,.prob,.tf,.chk,.newsi,.decision,.empty{background:var(--glass-in);border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
-.item,.newsi{border-radius:16px}.fact,.tf{border-radius:14px}.prob{border-radius:18px}
-.item:hover,.newsi:hover{background:var(--glass-in2)}
-.empty{border-style:dashed;border-color:rgba(255,255,255,.12)}
-.ladder{background:rgba(255,255,255,.035);border-color:rgba(245,196,81,.45);border-radius:18px;box-shadow:0 0 30px rgba(245,196,81,.10),inset 0 1px 0 rgba(255,255,255,.08)}
-.lrow{border-top-color:rgba(255,255,255,.07)}
-.tbl th{border-bottom-color:rgba(255,255,255,.08)}.tbl td{border-bottom-color:rgba(255,255,255,.05)}
-.tbl tr.click:hover td{background:rgba(255,255,255,.05)}
-.pill{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#d6ddee}
-.chip{background:rgba(76,141,255,.16);border:1px solid rgba(120,170,255,.22)}
-.symbar button{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.12);backdrop-filter:blur(10px)}
-.symbar button.on{background:linear-gradient(180deg,rgba(255,140,80,.35),rgba(255,122,61,.15));border-color:rgba(255,170,120,.6);box-shadow:0 6px 20px rgba(255,122,61,.25)}
+/* ---------- Trade-Plan / Leiter ---------- */
+.sym{font:700 24px var(--disp);letter-spacing:-.03em}
+.dir{letter-spacing:.02em;font-weight:700}
+.ladder{background:var(--s2);border:1px solid var(--line2);border-radius:14px;box-shadow:none}
+.lrow{border-top-color:var(--line)}
+.porthole{box-shadow:0 0 0 1px rgba(255,255,255,.06),0 30px 60px -20px rgba(0,0,0,.8)}
+.porthole .cnt{letter-spacing:.04em}
 
-/* ---------- Buttons ---------- */
-.btn{border-radius:14px;box-shadow:0 10px 26px -6px rgba(255,122,61,.55),inset 0 1px 0 rgba(255,255,255,.35)}
-.btn.ghost{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
-.btn.ghost:hover{background:rgba(255,255,255,.12)}
-.sw i{background:rgba(255,255,255,.14);box-shadow:inset 0 1px 3px rgba(0,0,0,.4)}
-.sw input:checked+i{background:linear-gradient(180deg,#46e895,#20b866);box-shadow:0 0 16px rgba(47,210,122,.45)}
-.field input,.field select,.lockbox input{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);backdrop-filter:blur(10px)}
+/* ---------- Bedienelemente ---------- */
+.btn{border-radius:12px;font-weight:600;background:var(--core);box-shadow:0 8px 20px -10px rgba(255,122,61,.9)}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:var(--s2);border-color:var(--line2);box-shadow:none;backdrop-filter:none}
+.btn.ghost:hover{background:var(--s3)}
+.btn.red{background:#e2445f;box-shadow:none}.btn.green{background:#1fb87e;box-shadow:none}
+.btn:focus-visible,.tabs button:focus-visible,.side button:focus-visible,.symbar button:focus-visible,.bot:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ind);outline-offset:2px}
+.sw i{background:var(--s3);box-shadow:0 0 0 1px var(--line2) inset}
+.sw input:checked+i{background:var(--up);box-shadow:none}
+.rng{accent-color:var(--ind)}
+.val{color:var(--tx);font-weight:600}
+.field input,.field select,.lockbox input{background:var(--ink);border-color:var(--line2);backdrop-filter:none}
+.chip{background:rgba(135,150,255,.12);border:0;color:#c3cbff}
+.symbar button{background:var(--s1);border-color:var(--line);backdrop-filter:none;font-weight:600}
+.symbar button.on{background:rgba(135,150,255,.16);border-color:rgba(135,150,255,.55);color:#dfe3ff;box-shadow:none}
 
 /* ---------- Navigation ---------- */
-.tabs{border-radius:26px;background:linear-gradient(145deg,rgba(30,36,54,.55),rgba(14,18,30,.45));border-color:rgba(255,255,255,.16);box-shadow:0 20px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12)}
-.tabs button.on{background:linear-gradient(180deg,rgba(255,140,80,.28),rgba(255,122,61,.10));box-shadow:inset 0 1px 0 rgba(255,255,255,.15)}
-@media (min-width:1100px){
-  .side{margin:14px 0 14px 14px;height:calc(100vh - 28px);top:14px;border-radius:26px;border:1px solid var(--edge)}
-  .side button.on{background:linear-gradient(90deg,rgba(255,140,80,.25),rgba(255,122,61,.05));box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
-  .side button:hover{background:rgba(255,255,255,.05)}
+.tabs{border-radius:22px;background:rgba(13,19,34,.92);border:1px solid var(--line2);box-shadow:0 18px 40px -10px rgba(0,0,0,.8);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.tabs button{font-weight:500;font-size:10.5px}
+.tabs button.on{background:var(--s3);box-shadow:none}
+.lockbox{border-radius:26px}
+.sheet{background:rgba(3,5,10,.6)}
+.sheet .in{background:var(--s1)}
+.toast{background:var(--s2);border-color:var(--line2)}
+
+@media (min-width:720px){
+  .guard{grid-template-columns:minmax(0,1fr) 240px}
+  .gd-side{grid-template-columns:1fr;grid-template-rows:repeat(3,1fr)}
+  .gd-side>div{display:flex;flex-direction:column;justify-content:center;padding:14px 20px}
+  .gd-main{padding:24px 26px 20px}
 }
-.lockbox{border-radius:30px}
-.sheet{background:rgba(2,4,10,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-.sheet .in{background:linear-gradient(160deg,rgba(40,46,66,.75),rgba(14,18,30,.8))}
-.toast{background:linear-gradient(145deg,rgba(40,46,66,.7),rgba(14,18,30,.7))}
-.porthole{box-shadow:0 0 60px rgba(245,196,81,.3),0 30px 60px -10px rgba(0,0,0,.6),inset 0 0 20px rgba(0,0,0,.6)}
-.porthole .glass::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(60% 40% at 35% 18%,rgba(255,255,255,.16),transparent 60%)}
-/* Fallback ohne backdrop-filter: dichter, damit lesbar */
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card,.kpi,.stage,.tabs,.side{background:rgba(18,22,36,.92)}}
+@media (min-width:1100px){
+  #app{grid-template-columns:220px 1fr}
+  .side{margin:0;height:100vh;top:0;border-radius:0;border:0;border-right:1px solid var(--line);background:#0a0f1b;padding:22px 12px;box-shadow:none;backdrop-filter:none}
+  .side button{font-weight:500;border-radius:10px;padding:10px 12px}
+  .side button:hover{background:var(--s1)}
+  .side button.on{background:var(--s2);box-shadow:inset 2px 0 0 var(--core)}
+  main{padding:26px 32px 40px;max-width:1440px}
+  .g2{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+}
+.kpis:has(> .kpi:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+.top .brand{white-space:nowrap;font-size:16px}
+@media (max-width:480px){.kpi .v{font-size:16px}.kpi{padding:11px 12px}.gd-main{padding:16px}.gd-head h2{font-size:18px}.gd-side>div{padding:12px}.gd-side b{font-size:14px}}

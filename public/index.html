@@ -2,7 +2,7 @@
 <html lang="de"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#05070d">
+<meta name="theme-color" content="#070b14">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,6 +12,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head><body>
 <div id="lock" class="lock hidden">
@@ -33,11 +35,12 @@
       <div class="brand"><span class="dot"></span><div>Cloude Trading<small>Trader-Skill</small></div></div>
       <div class="stat" id="pills"></div>
     </div>
-    <div class="disc">Keine Anlageberatung · Paper-Trading ohne echtes Geld</div>
+    <div class="disc">Keine Anlageberatung. Der Bot handelt nur auf Paper- oder Demo-Konten.</div>
 
     <!-- ============ COCKPIT ============ -->
     <section class="page on" id="p-cockpit">
-      <div class="grid g2">
+      <div class="guard" id="guard"></div>
+      <div class="grid g2 mt">
         <div class="stage" id="stage">
           <div class="stagehd"><div><div class="tt">Trader-Skill</div><div class="big" id="cyc">startet …</div></div><div class="tt" id="nextc"></div></div>
           <div class="corewrap"><canvas id="core"></canvas><div class="plaque">TRADER · SKILL</div><div class="ticker" id="tick">0 $</div></div>
