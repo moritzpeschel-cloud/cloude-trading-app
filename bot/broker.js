@@ -12,6 +12,8 @@ function save(now = false) { const w = () => { try { fs.mkdirSync(DIR, { recursi
 function reset(bal = 10000) { A = blank(bal); save(true); return A; }
 // Umrechnung Gewinn in Quote-Währung -> EUR
 let EURUSD = 1.08; const setFx = p => { if (p > .5 && p < 2) EURUSD = p; };
+// Risiko-Grenzen können in USD (Prop-Firmen) oder EUR eingestellt sein – intern wird in EUR gerechnet
+const ccyToEur = (v, ccy) => ccy === 'USD' ? v / EURUSD : v, eurToCcy = (v, ccy) => ccy === 'USD' ? v * EURUSD : v, sym$ = ccy => ccy === 'USD' ? '$' : '€';
 const toEur = (sym, q, px) => { const inst = I.get(sym); const usd = inst.quoteUsd === false ? q / px : q; return usd / EURUSD; };
 const pnlOf = (p, px) => toEur(p.sym, p.dir * (px - p.entry) * p.lots * I.get(p.sym).cs, px);
 const commEur = (sym, lots) => (I.get(sym).comm || 0) * lots / EURUSD;
@@ -58,4 +60,4 @@ function stats() {
   return { n: H.length, wins: w.length, losses: l.length, winrate: H.length ? w.length / H.length : null, pf: gl ? gw / gl : (gw ? 99 : null), avgR: H.length ? U.mean(H.map(h => h.R)) : null,
     best: H.length ? Math.max(...H.map(h => h.pnl)) : null, worst: H.length ? Math.min(...H.map(h => h.pnl)) : null, maxDD: dd, week: U.round(since(7 * 864e5), 2), month: U.round(since(30 * 864e5), 2) };
 }
-module.exports = { load, save, reset, open, placeLimit, close, tick, equity, mark, stats, setFx, quote, toEur, pnlOf, acc: () => A, FILE };
+module.exports = { ccyToEur, eurToCcy, sym$, load, save, reset, open, placeLimit, close, tick, equity, mark, stats, setFx, quote, toEur, pnlOf, acc: () => A, FILE };

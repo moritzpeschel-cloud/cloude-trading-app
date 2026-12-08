@@ -38,10 +38,10 @@ function build({ hist = [], journal = [], expect = {}, perf = null, cfg = {}, mo
   const notOffered = Object.entries(skips).filter(([k]) => /Beim Broker handelbar/.test(k)).reduce((a, [, v]) => a + v, 0);
   if (notOffered) add('warn', `${notOffered} Signal(e) verpasst, weil dein MT5-Konto den Markt nicht anbietet (z. B. BTC/ETH bei MetaQuotes-Demo) – Broker mit Krypto-Demo oder Paper-Konto nutzen.`);
   const untrad = scanner.filter(r => r.play && r.tradeable === false).map(r => r.sym);
-  if (untrad.length) add('info', `Mit ${cfg.riskEur ?? '?'} € je Trade nicht handelbar: ${untrad.join(', ')} – erst bei höherem Risiko je Trade möglich.`);
+  if (untrad.length) add('info', `Mit ${cfg.riskEur ?? '?'} ${cfg.cur || '€'} je Trade nicht handelbar: ${untrad.join(', ')} – erst bei höherem Risiko je Trade möglich.`);
   const dayLoss = -closed.filter(h => h.pnl < 0).reduce((a, h) => a + h.pnl, 0);
-  if (cfg.riskMode === 'eur' && dayLoss >= .8 * cfg.maxDailyLossEur) add('warn', `Tageslimit fast/ganz erreicht (Verlust ${dayLoss.toFixed(2)} € von ${cfg.maxDailyLossEur} €).`);
-  if (closed.some(h => cfg.riskMode === 'eur' && h.pnl < -(cfg.riskEur * 1.5))) add('warn', `Ein Trade verlor mehr als 1,5 × das Risiko je Trade (Kurslücke/Slippage?) – Stop-Ausführung prüfen.`);
+  if (cfg.riskMode === 'eur' && dayLoss >= .8 * (cfg.dailyE ?? cfg.maxDailyLossEur)) add('warn', `Tageslimit fast/ganz erreicht (Verlust ${dayLoss.toFixed(2)} € von ${(cfg.dailyE ?? cfg.maxDailyLossEur).toFixed(0)} €; Limit ${cfg.maxDailyLossEur} ${cfg.cur || '€'})`);
+  if (closed.some(h => cfg.riskMode === 'eur' && h.pnl < -((cfg.riskE ?? cfg.riskEur) * 1.5))) add('warn', `Ein Trade verlor mehr als 1,5 × das Risiko je Trade (Kurslücke/Slippage?) – Stop-Ausführung prüfen.`);
   // 3) Leistung gegen Test-Erwartung + automatischer Schutz je Markt
   if (perf && perf.status === 'warn') add('warn', perf.text);
   const bySym = {}; for (const h of [...hist].sort((a, b) => a.close - b.close)) if (h.R != null) (bySym[h.sym] = bySym[h.sym] || []).push(h.R);

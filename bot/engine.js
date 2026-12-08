@@ -8,12 +8,15 @@ const M = require('./market'), T = require('./ta'), H = require('./helpers'), PA
 const K = require('./congress'), AI = require('./claude'), DAILY = require('./daily');
 const DIR = process.env.DATA_DIR || '/tmp/cloude-skill', CFG_FILE = path.join(DIR, 'config.json'), AL_FILE = path.join(DIR, 'alarms.json');
 let B = PAPER;
-const DEF = { broker: process.env.BROKER === 'mt5' ? 'mt5' : 'paper', auto: true, kill: false, riskMode: 'eur', riskEur: 5, maxDailyLossEur: 10, maxTradesDay: 10, riskPct: 0.5, maxDailyLossPct: 3, maxOpen: 4, maxPerGroup: 2, maxLeverage: 10, minScore: 0.62, minEV: 0.05, rr: 2, horizon: 48, mcRuns: 10000, claude: false, startBalance: 10000, intervalS: 60 };
+const DEF = { broker: process.env.BROKER === 'mt5' ? 'mt5' : 'paper', auto: true, kill: false, riskMode: 'eur', riskCcy: 'USD', riskEur: 200, maxDailyLossEur: 300, maxTradesDay: 10, riskPct: 0.5, maxDailyLossPct: 3, maxOpen: 4, maxPerGroup: 2, maxLeverage: 10, minScore: 0.62, minEV: 0.05, rr: 2, horizon: 48, mcRuns: 10000, claude: false, startBalance: 10000, intervalS: 60 };
 const LIM = { riskEur: [1, 1000], maxDailyLossEur: [2, 5000], maxTradesDay: [1, 20], riskPct: [0.05, 3], maxDailyLossPct: [0.5, 10], maxOpen: [1, 10], maxPerGroup: [1, 6], maxLeverage: [1, 30], minScore: [0.4, 0.95], minEV: [-0.2, 1], rr: [1, 5], horizon: [6, 120], mcRuns: [1000, 20000] };
 let CFG = { ...DEF }, ALARMS = [], NOTIFY = () => {}, TIMER = null, RUNNING = false, BUSY = false;
 const S = { gen: 0, cycle: 0, lastMs: 0, last: 0, helpers: {}, scanner: [], focus: null, journal: [], alarmLog: [], markets: {}, analysts: {}, error: null, started: Date.now(), dup: new Set() };
 const wl = I.watchlist();
-try { CFG = { ...DEF, ...JSON.parse(fs.readFileSync(CFG_FILE, 'utf8')) }; } catch (_) {}
+try { const st = JSON.parse(fs.readFileSync(CFG_FILE, 'utf8'));
+  // einmalige Umstellung auf Prop-Firma-Grenzen (200 $ / Trade, 300 $ / Tag): alte Euro-Werte ohne Währung nicht übernehmen
+  if (!('riskCcy' in st)) { delete st.riskEur; delete st.maxDailyLossEur; }
+  CFG = { ...DEF, ...st }; } catch (_) {}
 try { ALARMS = JSON.parse(fs.readFileSync(AL_FILE, 'utf8')); } catch (_) {}
 const persist = () => { try { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(CFG_FILE, JSON.stringify(CFG)); fs.writeFileSync(AL_FILE, JSON.stringify(ALARMS)); } catch (_) {} };
 const setH = (k, r) => { S.helpers[k] = { s: r.s, t: r.t, at: Date.now() }; };
@@ -35,7 +38,7 @@ function ownBook() { const acc = B.acc(), today = U.berlin().date, isToday = t =
   let run = 0, pk = 0; for (const h of [...hist].sort((a, b) => a.close - b.close)) { run += h.pnl || 0; pk = Math.max(pk, run); } const total = run + upnl; pk = Math.max(pk, total);
   return { realizedLoss, realizedNet, openRisk, upnl, today: realizedNet + upnl, entriesToday, symsToday, total, ddEur: Math.max(0, pk - total) }; }
 function ddState(eq) { let dd, ddEur = null;
-  if (CFG.riskMode === 'eur') { ddEur = ownBook().ddEur; dd = ddEur / (100 * CFG.riskEur); }   // Bot-Budget = 100 × Risiko je Trade (5 € → 500 €)
+  if (CFG.riskMode === 'eur') { ddEur = ownBook().ddEur; dd = ddEur / (100 * PAPER.ccyToEur(CFG.riskEur, CFG.riskCcy)); }   // Bot-Budget = 100 × Risiko je Trade (5 € → 500 €)
   else { const acc = B.acc(); let pk = acc.start || eq; for (const [, e] of acc.curve || []) pk = Math.max(pk, e); pk = Math.max(pk, eq); dd = pk > 0 ? Math.max(0, (pk - eq) / pk) : 0; }
   const lvl = dd >= .20 ? 2 : dd >= .10 ? 1 : 0;
   if (lvl !== S.ddLvl && S.ddLvl != null) { const t = lvl === 2 ? '⛔ Verlust-Bremse: neue Trades pausiert' : lvl === 1 ? '⚠️ Verlust-Bremse: halbes Risiko' : '✅ Verlust-Bremse aufgehoben';
@@ -65,6 +68,7 @@ function setConfig(b) {
   for (const k of Object.keys(DEF)) { if (!(k in b)) continue;
     if (k === 'broker') { const v = b.broker === 'mt5' ? 'mt5' : 'paper'; S.mt5Since = null; if (v !== CFG.broker) { CFG.broker = v; useBroker(); log(v === 'mt5' ? 'Broker gewechselt: MT5-Demo-Konto (über die Brücke)' : 'Broker gewechselt: Paper-Konto', [{ n: 'Broker', e: v }], 'cfg'); } }
     else if (k === 'riskMode') CFG.riskMode = b.riskMode === 'pct' ? 'pct' : 'eur';
+    else if (k === 'riskCcy') CFG.riskCcy = b.riskCcy === 'EUR' ? 'EUR' : 'USD';
     else if (typeof DEF[k] === 'boolean') CFG[k] = !!b[k];
     else if (LIM[k] && isFinite(+b[k])) CFG[k] = U.clamp(+b[k], ...LIM[k]); }
   persist(); log(`Einstellungen geändert: ${Object.keys(b).filter(k => k in DEF).map(k => k + '=' + CFG[k]).join(', ')}`, [], 'cfg'); return CFG;
@@ -188,7 +192,7 @@ async function alarms(prices, eq) {
     if (a.dir > 0 ? px >= a.price : px <= a.price) { a.done = Date.now(); fired.push({ id: 'al:' + a.id, title: `🔔 ${a.sym} ${a.dir > 0 ? 'über' : 'unter'} ${fmt(a.sym, a.price)}`, body: a.note || `Kurs ${fmt(a.sym, px)}` }); } }
   for (const p of acc.pos) { const R0 = Math.abs(p.entry - p.sl0), r = p.dir * ((prices[p.sym] ?? p.last) - p.entry) / R0, dist = p.dir * ((prices[p.sym] ?? p.last) - p.sl) / R0;
     if (dist < .25 && !p.be) fired.push({ id: 'near:' + p.id, title: `⚠️ ${p.sym}: nahe an der Grenze`, body: `${r.toFixed(2)} R · Grenze ${fmt(p.sym, p.sl)}` }); }
-  const ob = ownBook(), day = CFG.riskMode === 'eur' ? -(ob.realizedLoss + Math.max(0, -ob.upnl)) : eq - acc.dayStart.eq, lim = CFG.riskMode === 'eur' ? CFG.maxDailyLossEur : CFG.maxDailyLossPct / 100 * acc.dayStart.eq;
+  const ob = ownBook(), day = CFG.riskMode === 'eur' ? -(ob.realizedLoss + Math.max(0, -ob.upnl)) : eq - acc.dayStart.eq, lim = CFG.riskMode === 'eur' ? PAPER.ccyToEur(CFG.maxDailyLossEur, CFG.riskCcy) : CFG.maxDailyLossPct / 100 * acc.dayStart.eq;
   if (day < -.75 * lim) fired.push({ id: 'day:' + acc.dayStart.date, title: '⚠️ Tageslimit fast erreicht', body: `Heute ${eur(day)} von −${lim.toFixed(0)} €` });
   const f = S.focus; if (f && f.news && f.news.breaking) fired.push({ id: 'news:' + f.sym + ':' + f.news.breaking.t, title: `📰 Eilmeldung ${f.sym}`, body: f.news.breaking.title });
   for (const sym of wl) { const m = S.markets[sym]; if (!m) continue; const i = H.lastClosed(m.h1), a = m.s.atr[i], mv = m.price - m.h1[i].c;
@@ -240,7 +244,7 @@ const mt5Health = () => { const st = MT5.status(), d = st.diag || {}, ago = t =>
   return { trades7d: h.filter(x => x.open >= wk).length + (B.acc() ? B.acc().pos.filter(p => p.open >= wk).length : 0), openNow: B.acc() ? B.acc().pos.length : 0, ops7d: DAILY.ops(7), srvOffH: st.srvOffH ?? null, brokerSymbols: st.brokerSyms || Object.keys(st.offset || {}).sort(), mode: CFG.broker, connected: !!st.connected, lastSyncS: ago(st.lastSync), lastPollS: ago(d.poll), lastHelloS: ago(d.hello), tokenFailS: ago(d.authFail), problem: st.blocked || d.bridgeError || null }; };
 // Tagesbericht (07:00 Berlin): Vortag auswerten, schützende Maßnahmen, Push aufs Handy
 async function dailyReport(manual = false) {
-  const N = require('./news'); const rep = DAILY.build({ hist: B.acc().hist || [], journal: S.journal, expect: S.expect || {}, perf: perfCheck(), cfg: CFG, mode: B.mode === 'mt5' ? 'mt5' : 'paper', cal: N.calendarPause(), scanner: S.scanner, manual });
+  const N = require('./news'); const rep = DAILY.build({ hist: B.acc().hist || [], journal: S.journal, expect: S.expect || {}, perf: perfCheck(), cfg: { ...CFG, riskE: PAPER.ccyToEur(CFG.riskEur, CFG.riskCcy), dailyE: PAPER.ccyToEur(CFG.maxDailyLossEur, CFG.riskCcy), cur: PAPER.sym$(CFG.riskCcy) }, mode: B.mode === 'mt5' ? 'mt5' : 'paper', cal: N.calendarPause(), scanner: S.scanner, manual });
   const t = rep.trades, d = rep.date.slice(8, 10) + '.' + rep.date.slice(5, 7) + '.';
   const top = rep.actions[0] || (rep.findings.find(f => f.lvl === 'warn') || rep.findings[0] || {}).text || '';
   log(`📋 Tagesbericht ${d}: ${t.closed} geschlossen, ${eur(t.pnl)} · ${rep.findings.length} Befund(e)${rep.actions.length ? ', ' + rep.actions.length + ' Schutz-Aktion(en)' : ''}`, rep.findings.slice(0, 4).map(f => ({ n: f.lvl === 'warn' ? '⚠️' : f.lvl === 'ok' ? '✅' : 'ℹ️', e: f.text.slice(0, 60) })), 'cfg');
