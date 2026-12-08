@@ -82,7 +82,7 @@ async function analyze(sym, sigIn = null, ctx = null) {
   if (!hypo && tm.bt && tm.bt.n >= 15) { S.expect = S.expect || {}; S.expect[sym] = tm.bt.avgR; }
   if (!B.acc()) B.load(CFG.startBalance); const acc = B.acc(), prices = priceMap(), eq = B.equity(prices);
   ctx = ctx || { cfg: CFG, acc, eq, positions: acc.pos, open: m.open, broker: brokerOk(), own: ownBook(), ...ddState(eq) };
-  ctx = { ...ctx, autoPause: DAILY.pausedUntil(sym) };
+  ctx = { ...ctx, autoPause: DAILY.pausedUntil(sym), brokerOffers: B.mode === 'mt5' ? MT5.offered(sym) : true };
   // Kurssprung-Pause: bewegte sich der Markt in einer der letzten 2 Stundenkerzen > 3 ATR, 2 h lang keine neuen Einstiege in diesem Markt
   { const b = m.h1, j = H.lastClosed(b); let shock = { on: false, atr: 0, leftMin: 0 };
     for (let k = j; k > j - 2 && k > 15; k--) { const a14 = m.s.atr[k - 1], mv = Math.abs(b[k].c - b[k - 1].c) / (a14 || Infinity), left = Math.round((b[k].t + 3 * 3600e3 - now) / 60e3);
@@ -237,7 +237,7 @@ const mt5Sync = b => { const r = MT5.sync(b, priceMap());
   return r; };
 // öffentlicher Kurzstatus (ohne Kontonummer/Server): für /healthz
 const mt5Health = () => { const st = MT5.status(), d = st.diag || {}, ago = t => t ? Math.round((Date.now() - t) / 1000) : null, h = B.acc() ? B.acc().hist || [] : [], wk = Date.now() - 7 * 864e5;
-  return { trades7d: h.filter(x => x.open >= wk).length + (B.acc() ? B.acc().pos.filter(p => p.open >= wk).length : 0), openNow: B.acc() ? B.acc().pos.length : 0, ops7d: DAILY.ops(7), srvOffH: st.srvOffH ?? null, brokerSymbols: Object.keys(st.offset || {}).sort(), mode: CFG.broker, connected: !!st.connected, lastSyncS: ago(st.lastSync), lastPollS: ago(d.poll), lastHelloS: ago(d.hello), tokenFailS: ago(d.authFail), problem: st.blocked || d.bridgeError || null }; };
+  return { trades7d: h.filter(x => x.open >= wk).length + (B.acc() ? B.acc().pos.filter(p => p.open >= wk).length : 0), openNow: B.acc() ? B.acc().pos.length : 0, ops7d: DAILY.ops(7), srvOffH: st.srvOffH ?? null, brokerSymbols: st.brokerSyms || Object.keys(st.offset || {}).sort(), mode: CFG.broker, connected: !!st.connected, lastSyncS: ago(st.lastSync), lastPollS: ago(d.poll), lastHelloS: ago(d.hello), tokenFailS: ago(d.authFail), problem: st.blocked || d.bridgeError || null }; };
 // Tagesbericht (07:00 Berlin): Vortag auswerten, schützende Maßnahmen, Push aufs Handy
 async function dailyReport(manual = false) {
   const N = require('./news'); const rep = DAILY.build({ hist: B.acc().hist || [], journal: S.journal, expect: S.expect || {}, perf: perfCheck(), cfg: CFG, mode: B.mode === 'mt5' ? 'mt5' : 'paper', cal: N.calendarPause(), scanner: S.scanner, manual });
