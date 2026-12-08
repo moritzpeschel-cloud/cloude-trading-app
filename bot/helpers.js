@@ -22,7 +22,7 @@ function agg(bars, n) { const o = []; for (let i = 0; i + n <= bars.length; i +=
 // Mindest-Risiko: Was verliert schon die kleinste erlaubte Positionsgröße bei normalem Stop? (wie trader-budget: der Stop bestimmt die Größe)
 function minRisk(sym, m, play, cfg) { if (!play) return {}; const inst = I.get(sym);
   let stop; if (play === 'trend') { const i = lastClosed(m.h1); stop = S.P.stopA * m.s.atr[i]; } else { const a = T.atr(m.d1, 14); stop = S.P.rsi2Stop * a[a.length - 1]; }
-  const eur = Math.abs(B.toEur(sym, stop * inst.cs * inst.min, m.price)); const lim = cfg.riskMode === 'eur' ? cfg.riskEur : null;
+  const eur = Math.abs(B.toEur(sym, stop * inst.cs * inst.min, m.price)); const lim = cfg.riskMode === 'eur' ? B.ccyToEur(cfg.riskEur, cfg.riskCcy) : null;
   return { minRiskEur: isFinite(eur) ? U.round(eur, 2) : null, tradeable: lim == null || eur <= lim }; }
 // 1 · SCANNER – alle Symbole, Rangliste
 function scanner(markets, cfg) {
@@ -116,7 +116,8 @@ function risiko(sym, sig, plan, tm, an, nw, ctx) {
   add(open, 'Markt offen', open ? 'Handelszeit' : 'Markt geschlossen / Daten veraltet');
   if (cfg.riskMode === 'eur' && ctx.own) {   // wie trader-risk: Verluste heute + offenes Risiko bis zu den Stops + diese Order ≤ Tageslimit (nur eigene Trades)
     const o = ctx.own, newR = ctx.newRisk || 0, sum = o.realizedLoss + o.openRisk + newR;
-    add(sum <= cfg.maxDailyLossEur + 1e-9, 'Tageslimit (eigene Trades)', `Verlust heute ${o.realizedLoss.toFixed(2)} € + offenes Risiko ${o.openRisk.toFixed(2)} € + diese Order ${newR.toFixed(2)} € = ${sum.toFixed(2)} € (max. ${cfg.maxDailyLossEur} €)`);
+    const dLim = B.ccyToEur(cfg.maxDailyLossEur, cfg.riskCcy), cc = v => `${B.eurToCcy(v, cfg.riskCcy).toFixed(2)} ${B.sym$(cfg.riskCcy)}`;
+    add(sum <= dLim + 1e-9, 'Tageslimit (eigene Trades)', `Verlust heute ${cc(o.realizedLoss)} + offenes Risiko ${cc(o.openRisk)} + diese Order ${cc(newR)} = ${cc(sum)} (max. ${cfg.maxDailyLossEur} ${B.sym$(cfg.riskCcy)})`);
     add(o.entriesToday < cfg.maxTradesDay, 'Max. Trades heute', `${o.entriesToday}/${cfg.maxTradesDay}`);
     add(!o.symsToday.includes(sym), 'Kein 2. Einstieg heute im selben Markt', o.symsToday.includes(sym) ? 'heute schon gehandelt' : 'frei');
   } else add(dayPnl > -cfg.maxDailyLossPct / 100 * acc.dayStart.eq, 'Tageslimit', `Heute ${dayPnl.toFixed(2)} € (Limit −${(cfg.maxDailyLossPct / 100 * acc.dayStart.eq).toFixed(0)} €)`);
@@ -142,10 +143,10 @@ function budget(sym, plan, tm, ctx) {
   const { cfg, eq } = ctx, inst = I.get(sym), mul = (S.RISK_MUL[S.playOf(sym)] ?? 1) * (ctx.ddMul ?? 1), riskPct = cfg.riskPct / 100 * mul;
   const bt = tm.bt || {}, p = bt.winrate ?? .4, ratio = bt.avgW && bt.avgL ? bt.avgW / bt.avgL : 1.5, kelly = Math.max(0, p - (1 - p) / ratio), kCap = kelly / 4;
   // Euro-Modus: fester Betrag je Trade (Obergrenze, ohne Kelly-Kürzung, ohne Strategie-Faktor – sonst wären bei 5 € fast keine Positionen möglich)
-  const eurMode = cfg.riskMode === 'eur', usePct = eurMode ? (cfg.riskEur * (ctx.ddMul ?? 1)) / eq : Math.min(riskPct, Math.max(riskPct * .4, kCap || riskPct * .4)), riskEur = eurMode ? cfg.riskEur * (ctx.ddMul ?? 1) : eq * usePct;
+  const eurMode = cfg.riskMode === 'eur', usePct = eurMode ? (B.ccyToEur(cfg.riskEur, cfg.riskCcy) * (ctx.ddMul ?? 1)) / eq : Math.min(riskPct, Math.max(riskPct * .4, kCap || riskPct * .4)), riskEur = eurMode ? B.ccyToEur(cfg.riskEur, cfg.riskCcy) * (ctx.ddMul ?? 1) : eq * usePct;
   const perLotEur = Math.abs(B.toEur(sym, plan.risk * inst.cs, plan.entry)); let lots = Math.floor(riskEur / perLotEur / inst.step) * inst.step;
   const notionalEur = Math.abs(B.toEur(sym, plan.entry * inst.cs, plan.entry)), maxLots = Math.floor(eq * cfg.maxLeverage / notionalEur / inst.step) * inst.step; lots = Math.min(lots, maxLots); lots = +lots.toFixed(6);
   const ok = lots >= inst.min, real = lots * perLotEur;
-  return { s: ok ? 'done' : 'veto', t: ok ? `${lots} ${inst.stock ? 'Stück' : 'Lot'} · Risiko ${real.toFixed(2)} €` + (cfg.riskMode === 'eur' ? ` (max. ${cfg.riskEur} €)` : ` (${(real / eq * 100).toFixed(2)} %)`) : `schon die kleinste Größe (${inst.min} ${inst.stock ? 'Stück' : 'Lot'}) riskiert ${(perLotEur * inst.min).toFixed(2)} € – mehr als erlaubt (${riskEur.toFixed(2)} €), ausgelassen`, ok, lots, riskEur: real, usePct, kelly, mul };
+  return { s: ok ? 'done' : 'veto', t: ok ? `${lots} ${inst.stock ? 'Stück' : 'Lot'} · Risiko ${real.toFixed(2)} €` + (cfg.riskMode === 'eur' ? ` = ${B.eurToCcy(real, cfg.riskCcy).toFixed(2)} ${B.sym$(cfg.riskCcy)} (max. ${cfg.riskEur} ${B.sym$(cfg.riskCcy)})` : ` (${(real / eq * 100).toFixed(2)} %)`) : `schon die kleinste Größe (${inst.min} ${inst.stock ? 'Stück' : 'Lot'}) riskiert ${(perLotEur * inst.min).toFixed(2)} € – mehr als erlaubt (${B.eurToCcy(riskEur, cfg.riskCcy).toFixed(2)} ${B.sym$(cfg.riskCcy)}), ausgelassen`, ok, lots, riskEur: real, usePct, kelly, mul };
 }
 module.exports = { META, scanner, analyst, news, kongress, einstieg, ausstiegPlan, manage, timemachine, risiko, budget, lastClosed, agg };
