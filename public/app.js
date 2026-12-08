@@ -103,10 +103,29 @@ function sheet(k) {
   el.onclick = e => { if (e.target === el || e.target.tagName === 'BUTTON') el.remove(); }; document.body.append(el);
 }
 
+// ---------- Prop-Wächter: Tagesbudget ----------
+function guard() {
+  const el = $('#guard'); if (!el) return; const c = SK.cfg, o = SK.own;
+  if (c.riskMode !== 'eur' || !o) { el.hidden = true; return; } el.hidden = false;
+  const fx = o.fx || 1, cu = o.cur || (c.riskCcy === 'EUR' ? '€' : '$'), lim = c.maxDailyLossEur, per = c.riskEur;
+  const real = (o.realizedLoss || 0) * fx, open = (o.openRisk || 0) * fx, used = real + open, free = Math.max(0, lim - used);
+  const w = v => Math.max(0, Math.min(100, v / lim * 100)).toFixed(2) + '%', m = v => nf(v, 0) + ' ' + cu;
+  const canTrade = free + 1e-9 >= Math.min(per, lim) && !c.kill && o.entriesToday < c.maxTradesDay;
+  const state = c.kill ? ['bad', 'Not-Aus ist an'] : used >= lim - 1e-9 ? ['bad', 'Tageslimit erreicht – heute keine neuen Trades'] : !canTrade ? ['wn', free > 0 ? `Nur noch ${m(free)} frei – zu wenig für einen vollen Trade (${m(per)})` : 'Heute keine neuen Trades'] : ['ok', `Bereit für einen Trade mit bis zu ${m(Math.min(per, free))} Risiko`];
+  const ticks = []; for (let k = per; k < lim - 1e-9; k += per) ticks.push(`<i class="tk" data-l="${w(k)}"></i>`);
+  el.innerHTML = `<div class="gd-main"><div class="gd-head"><div><h2>Tagesbudget</h2><p>Höchstens ${m(lim)} Verlust heute, offenes Risiko bis zu den Stops zählt mit. Je Trade höchstens ${m(per)}.</p></div>
+    <div class="gd-free ${free <= 0 ? 'dn' : free < per ? 'wn' : ''}"><b>${m(free)}</b><span>noch frei</span></div></div>
+    <div class="gd-bar" role="img" aria-label="Verbraucht ${m(used)} von ${m(lim)}"><i class="r" data-w="${w(real)}"></i><i class="o" data-w="${w(open)}"></i>${ticks.join('')}</div>
+    <div class="gd-leg"><span><i class="r"></i>Verlust heute <b>${m(real)}</b></span><span><i class="o"></i>Offenes Risiko <b>${m(open)}</b></span><span><i class="f"></i>Frei <b>${m(free)}</b></span><span>Trades heute <b>${o.entriesToday}/${c.maxTradesDay}</b></span></div>
+    <div class="gd-state ${state[0]}"><i></i>${esc(state[1])}</div></div>
+    <div class="gd-side"><div><span>Heute</span><b class="${cls(SK.acc.today)}">${sg(SK.acc.today)}</b></div><div><span>${(SK.cfg.broker === 'mt5') ? 'Konto (MT5)' : 'Konto (Paper)'}</span><b>${eur(SK.acc.equity)}</b></div><div><span>Gesamt</span><b class="${cls(SK.acc.total)}">${sg(SK.acc.total)}</b></div></div>`;
+  el.querySelectorAll('[data-w]').forEach(x => x.style.width = x.dataset.w); el.querySelectorAll('[data-l]').forEach(x => x.style.left = x.dataset.l);
+}
 // ---------- Kennzahlen ----------
 function kpis() {
   const A = SK.acc, s = A.stats, k = (l, v, sub, c, id) => `<div class="kpi">${id ? `<canvas id="${id}"></canvas>` : ''}<div class="l">${l}</div><div class="v ${c || ''}">${v}</div><div class="s">${sub || ''}</div></div>`;
-  $('#kpis').innerHTML = k(isMT ? 'Equity · MT5' : 'Equity · Paper', eur(A.equity), `Start ${eur(A.start)}`, '', 'kpi-eq') + k('Heute (Bot)', sg(A.today), SK.own ? `Risiko offen ${eur(SK.own.openRisk)} · ${SK.own.entriesToday}/${SK.cfg.maxTradesDay} Trades` : 'realisiert + offen', cls(A.today)) + k('Gesamt', sg(A.total), pct(A.total / A.start, 2), cls(A.total))
+  const g = !$('#guard').hidden;
+  $('#kpis').innerHTML = (g ? '' : k((SK.cfg.broker === 'mt5') ? 'Equity · MT5' : 'Equity · Paper', eur(A.equity), `Start ${eur(A.start)}`, '', 'kpi-eq') + k('Heute (Bot)', sg(A.today), 'realisiert + offen', cls(A.today)) + k('Gesamt', sg(A.total), pct(A.total / A.start, 2), cls(A.total)))
     + k('Trefferquote', s.winrate == null ? '–' : pct(s.winrate, 0), `${s.wins} G / ${s.losses} V`) + k('Profit-Faktor', s.pf == null ? '–' : nf(Math.min(s.pf, 99), 2), `Ø ${sR(s.avgR)}`) + k('Max. Drawdown', pct(s.maxDD, 1), `${A.open} offen`, s.maxDD > .1 ? 'dn' : '');
   const c = $('#kpi-eq'); if (c) CH.area(c, A.curve, { mini: true, base: A.start });
 }
@@ -177,7 +196,7 @@ function tfGrid(a) { const c = (n, x) => x ? `<div class="tf"><div class="l">${n
   return `<div class="tfs">${c('1 STD', a.tf.h1)}${c('4 STD', a.tf.h4)}${c('TAG', a.tf.d1)}</div>`; }
 
 // ---------- Cockpit ----------
-function cockpit() { stage(); kpis(); planCard(); tmBlock($('#tm-mini'), 'ph-mini'); const f = SK.focus; $('#tm-mini-sub').textContent = f ? `${f.sym} · Horizont ${f.tm.mc.horizon} h` : '';
+function cockpit() { stage(); guard(); kpis(); planCard(); tmBlock($('#tm-mini'), 'ph-mini'); const f = SK.focus; $('#tm-mini-sub').textContent = f ? `${f.sym} · Horizont ${f.tm.mc.horizon} h` : '';
   $('#pos-sub').textContent = `${SK.pos.length} offen · ${SK.orders.length} Order`; $('#pos-mini').innerHTML = posList(false); bindClose($('#pos-mini')); $('#jr-mini').innerHTML = journal(5); }
 
 // ---------- Märkte ----------
