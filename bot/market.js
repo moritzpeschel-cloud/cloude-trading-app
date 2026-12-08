@@ -95,9 +95,13 @@ async function load(sym, now = Date.now()) {
       c.price = r.price; c.mt = r.mt; c.fetchedH1 = now;
     }
     if (!c.d1.length || now - c.fetchedD1 > 6 * H) { c.d1 = (await yahoo(sym, '5y', '1d')).bars; c.fetchedD1 = now; }
+    markLive(c.h1, H, now);
     c.err = null;
   } catch (e) { c.err = String(e.message || e).slice(0, 60); lastError = sym + ': ' + c.err; if (!c.h1.length) throw e; }
   c.t = now; c.open = isOpen(inst, now) && now - (c.mt || 0) < 3 * H; cache.set(sym, c); return c;
 }
+// Laufende (unfertige) Kerze markieren: Yahoo liefert die aktuelle Stunde mit – sie darf weder Signale noch Trailing auslösen,
+// sonst handelt live etwas anderes als getestet (Signale auf halben Kerzen, Stop nach Zwischenkursen).
+function markLive(bars, stepMs, now = Date.now()) { const L = bars[bars.length - 1]; if (L) { if (L.t + stepMs > now) L.live = true; else delete L.live; } return bars; }
 const status = () => ({ source: SOURCE === 'probe' ? 'startet' : SOURCE, error: lastError, forced: MODE_ENV !== 'auto' });
-module.exports = { load, isOpen, simulate, toDaily, status, probe, get, _setSource: s => { SOURCE = s; } };
+module.exports = { markLive, load, isOpen, simulate, toDaily, status, probe, get, _setSource: s => { SOURCE = s; } };

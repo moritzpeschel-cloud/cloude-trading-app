@@ -8,6 +8,7 @@ const fs = require('fs'), path = require('path'), U = require('./util'), I = req
 const DIR = process.env.DATA_DIR || '/tmp/cloude-skill', FILE = path.join(DIR, 'mt5.json');
 const MAGIC = +process.env.MT5_MAGIC || 261118, STALE = 60e3;
 let S = null, saveT = null, EURUSD = 1.08, DIAG = {};
+const DEF_OFF_H = isFinite(+process.env.MT5_SERVER_UTC_OFFSET_H) && process.env.MT5_SERVER_UTC_OFFSET_H !== '' ? +process.env.MT5_SERVER_UTC_OFFSET_H : 2;
 const note = o => { DIAG = { ...DIAG, ...o }; if (o.poll || o.hello) DIAG.authFail = DIAG.authFail && Math.max(o.poll || 0, o.hello || 0) > DIAG.authFail ? null : DIAG.authFail; };
 const blank = () => ({ v: 1, seq: 1, meta: {}, hist: [], curve: [], dayStart: null, start: null, queue: [], account: null, positions: [], orders: [], lastSync: 0, offset: {}, events: [], seen: [] });
 function load() { if (S) return acc(); try { S = { ...blank(), ...JSON.parse(fs.readFileSync(FILE, 'utf8')), positions: [], orders: [], account: null, lastSync: 0, events: [] }; } catch (_) { S = blank(); } return acc(); }
@@ -72,12 +73,16 @@ function sync(b, ourPrices = {}) {
   for (const r of b.results || []) { const c = S.queue.find(x => x.id === r.id); S.queue = S.queue.filter(x => x.id !== r.id); if (!c) continue;
     if (c.cmd === 'open' && r.ok && r.ticket) { const m = S.meta[c.id] || {}; S.meta['t' + r.ticket] = { ...m, open: now, comment: c.comment }; delete S.meta[c.id]; if (c.type === 'market') S.events.push({ type: 'fill', p: { id: r.ticket, sym: c.sym, dir: c.dir, lots: r.volume, entry: r.price - off(c.sym), sl: r.sl - off(c.sym), tp: r.tp - off(c.sym) } }); }
     else if (!r.ok) S.events.push({ type: 'reject', c, error: String(r.error || 'Fehler').slice(0, 140) }); }
+  // MT5 meldet Zeiten in SERVERZEIT (z. B. MetaQuotes-Demo UTC+2/+3). Versatz selbst messen: Zeit der Position minus unsere
+  // Bestätigungszeit der Order (meta.open), auf volle Stunden gerundet. Bis zur ersten Messung: MT5_SERVER_UTC_OFFSET_H (Standard 2).
+  for (const x of b.positions || []) { const m = S.meta['t' + x.ticket]; if (m && m.open && x.time) { const d = Math.round((x.time * 1000 - m.open) / 3600e3); if (Math.abs(d) <= 14) S.srvOffH = d; } }
+  const srv = t => t ? t * 1000 - (S.srvOffH ?? DEF_OFF_H) * 3600e3 : t;
   // Positionen (nur eigene Magic)
   const prev = new Map(S.positions.map(p => [p.id, p]));
   S.positions = (b.positions || []).filter(x => x.magic === MAGIC && I.get(x.sym)).map(x => { const p = prev.get(x.ticket) || {}, m = S.meta['t' + x.ticket] || dec(x.comment) || {}, o = off(x.sym), dir = x.type === 0 ? 1 : -1;
     const entry = x.price_open - o, sl0Dist = m.sl0Dist || Math.abs(x.price_open - (x.sl || x.price_open)) || 1, upnl = toEur((+x.profit || 0) + (+x.swap || 0));
     const riskEur = m.riskEur || p.riskEur || null;
-    const q = Object.assign(p, { id: x.ticket, sym: x.sym, dir, lots: x.volume, entry, sl: x.sl ? x.sl - o : entry - dir * sl0Dist, tp: x.tp ? x.tp - o : null, sl0: entry - dir * sl0Dist, open: x.time * 1000, last: (x.price_current || x.price_open) - o, upnl: U.round(upnl, 2), by: m.by || 'MT5', meta: m.meta, riskEur, broker: x.symbol });
+    const q = Object.assign(p, { id: x.ticket, sym: x.sym, dir, lots: x.volume, entry, sl: x.sl ? x.sl - o : entry - dir * sl0Dist, tp: x.tp ? x.tp - o : null, sl0: entry - dir * sl0Dist, open: srv(x.time), last: (x.price_current || x.price_open) - o, upnl: U.round(upnl, 2), by: m.by || 'MT5', meta: m.meta, riskEur, broker: x.symbol });
     q._brokerSl = x.sl || null; if (q.be == null) q.be = dir * ((x.sl || 0) - x.price_open) >= 0 && !!x.sl; q.maxR = Math.max(q.maxR || 0, dir * (q.last - entry) / sl0Dist); return q; });
   S.orders = (b.orders || []).filter(x => x.magic === MAGIC && I.get(x.sym)).map(x => ({ id: x.ticket, sym: x.sym, dir: x.type % 2 === 0 ? 1 : -1, lots: x.volume, limit: x.price - off(x.sym), sl: x.sl - off(x.sym), tp: x.tp - off(x.sym), by: (x.comment || '').replace(/^TS /, ''), expires: (S.meta['t' + x.ticket] || {}).expires || null, dp: I.get(x.sym).dp }));
   // geschlossene Trades
@@ -85,11 +90,11 @@ function sync(b, ourPrices = {}) {
   const quiet = !S.importDone; S.importDone = true;
   for (const h of (b.closed || []).slice().sort((x, y) => x.time - y.time)) { if (h.magic !== MAGIC || S.seen.includes(h.position)) continue; S.seen.push(h.position); if (S.seen.length > 2000) S.seen = S.seen.slice(-1000);
     const m = S.meta['t' + h.position] || {}, o = off(h.sym), pnl = U.round(toEur(h.pnl), 2);
-    const rec = { id: h.position, sym: h.sym, dir: h.dir, lots: h.volume, entry: h.entry - o, exit: h.exit - o, sl: null, tp: null, open: h.time_open * 1000, close: h.time * 1000, pnl, R: m.sl0Dist ? U.round(h.dir * (h.exit - h.entry) / m.sl0Dist, 2) : null, reason: h.reason || 'geschlossen', by: m.by || 'MT5', meta: m.meta };
+    const rec = { id: h.position, sym: h.sym, dir: h.dir, lots: h.volume, entry: h.entry - o, exit: h.exit - o, sl: null, tp: null, open: srv(h.time_open), close: srv(h.time), pnl, R: m.sl0Dist ? U.round(h.dir * (h.exit - h.entry) / m.sl0Dist, 2) : null, reason: h.reason || 'geschlossen', by: m.by || 'MT5', meta: m.meta };
     S.hist.unshift(rec); S.hist = S.hist.slice(0, 500); delete S.meta['t' + h.position]; if (!quiet) S.events.push({ type: 'close', h: rec }); }
   save(); return { ok: true, ...poll() };
 }
 const ensure = () => { if (!S) load(); };
-const status = () => S ? { diag: { ...DIAG }, connected: connected(), lastSync: S.lastSync || null, account: S.account, blocked: S.blocked || null, queue: S.queue.length, magic: MAGIC, offset: Object.fromEntries(Object.entries(S.offset).map(([k, v]) => [k, U.round(v, 5)])) } : { connected: false };
+const status = () => S ? { srvOffH: S.srvOffH ?? null, diag: { ...DIAG }, connected: connected(), lastSync: S.lastSync || null, account: S.account, blocked: S.blocked || null, queue: S.queue.length, magic: MAGIC, offset: Object.fromEntries(Object.entries(S.offset).map(([k, v]) => [k, U.round(v, 5)])) } : { connected: false };
 module.exports = { mode: 'mt5', load, save, reset() { throw new Error('MT5-Konto kann nicht zurückgesetzt werden – im Demo-Konto beim Broker zurücksetzen'); }, open, placeLimit, close, tick, equity, mark, stats, acc,
   setFx: p => { if (p > .5 && p < 2) EURUSD = p; }, toEur: require('./broker').toEur, poll, sync, status, connected, cancel, note, MAGIC, _S: () => S };

@@ -110,5 +110,13 @@ const U = require('./bot/util'), T = require('./bot/ta'), MC = require('./bot/mo
   assert.ok(!rkP.ok && rkP.checks.some(c => /Markt-Pause/.test(c.name)), 'pausierter Markt wird nicht gehandelt');
   DY._reset(); rep = DY.build({ hist: [], journal: [] }, nowR); assert.ok(rep.findings[0].lvl === 'ok', 'ruhiger Tag ohne Befund');
   DY.note('reject', { why: 'retcode 10019: No money' }); DY._reset();
+  // MT5-Serverzeit (UTC+2) wird erkannt und umgerechnet
+  MT.load(); const tFill = Date.parse('2026-12-08T10:00:00Z'); MT._S().meta['t' + 991] = { open: tFill, sl0Dist: 30, riskEur: 4.5, by: 'Trend-Rücksetzer' };
+  MT.sync({ account: acct, positions: [{ ticket: 991, symbol: 'ETHUSD', sym: 'ETHUSD', type: 0, volume: .1, price_open: 1800, price_current: 1801, sl: 1770, tp: 2100, profit: 0, swap: 0, time: tFill / 1000 + 2 * 3600 + 5, magic: MT.MAGIC, comment: 'TST|4.50|30' }], orders: [], closed: [], prices: {} }, {});
+  const p991 = MT.acc().pos.find(x => x.id === 991); assert.equal(MT.status().srvOffH, 2, 'Serverzeit-Versatz erkannt'); assert.ok(Math.abs(p991.open - tFill) < 60e3, 'Eröffnungszeit in echter UTC-Zeit');
+  // Live-Kerzen: die laufende Stunde gilt NICHT als abgeschlossen
+  const nowK = Date.parse('2026-12-08T10:25:00Z'), bk = [{ t: Date.parse('2026-12-08T09:00:00Z'), c: 1 }, { t: Date.parse('2026-12-08T10:00:00Z'), c: 2 }];
+  M.markLive(bk, 3600e3, nowK); assert.equal(H2.lastClosed(bk), 0, 'laufende Kerze wird übersprungen');
+  M.markLive(bk, 3600e3, Date.parse('2026-12-08T11:00:01Z')); assert.equal(H2.lastClosed(bk), 1, 'nach Stundenende zählt sie');
   console.log('trader-skill: alle Tests bestanden'); process.exit(0);
 })().catch(e => { console.error('FEHLER', e); process.exit(1); });
