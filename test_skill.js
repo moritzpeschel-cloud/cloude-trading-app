@@ -68,7 +68,10 @@ const U = require('./bot/util'), T = require('./bot/ta'), MC = require('./bot/mo
     const r2 = ck({ openRisk: g.riskEur }, g.riskEur); assert.ok(!r2.ok && /200 \$/.test(JSON.stringify(r2)), '2. voller Trade sprengt 200 $ Tageslimit');
     assert.ok(!ck({ realizedLoss: PB2(150) }, PB2(60)).ok, '150 $ Verlust + 60 $ > 200 $ → Stopp');
     assert.ok(!ck({ realizedLoss: PB2(200) }, PB2(5)).ok, 'nach einem vollen Verlust (200 $) ist der Tag vorbei');
-    assert.ok(ck({ realizedLoss: PB2(100) }, PB2(99)).ok, '100 $ Verlust + 99 $ ≤ 200 $ → erlaubt'); }
+    assert.ok(ck({ realizedLoss: PB2(100) }, PB2(99)).ok, '100 $ Verlust + 99 $ ≤ 200 $ → erlaubt');
+    const rG = ck({ used24: PB2(160), gbk24: PB2(160), open24: 0 }, PB2(60)); assert.ok(!rG.ok && /24-h/.test(JSON.stringify(rG)), '160 $ zurückgegebener Buchgewinn + 60 $ > 200 $ → Stopp, auch ohne gebuchten Verlust');
+    assert.ok(ck({ used24: PB2(100), gbk24: PB2(100), open24: 0 }, PB2(90)).ok, '100 $ Rückgabe + 90 $ ≤ 200 $ → erlaubt'); }
+  { const ob = E._ownBook(); assert.ok(ob.used24 >= 0 && ob.gbk24 >= 0 && ob.open24 >= 0, '24-h-Buchführung liefert Werte'); assert.ok(E._eq24().length >= 1, 'Bilanz-Verlauf wird aufgezeichnet'); }
   const C = { ...C0, riskCcy: 'EUR', riskEur: 5, maxDailyLossEur: 10 };
   const ctxE = { cfg: C, eq: 100000 }, tmE = { bt: { winrate: .3, avgW: 3, avgL: 1 } };
   const bGold = H2.budget('XAUUSD', { risk: 37, entry: 3757 }, tmE, ctxE); assert.ok(!bGold.ok, 'Gold bei 5 € nicht handelbar (Min-Lot zu groß)'); assert.match(bGold.t, /kleinste Größe/);

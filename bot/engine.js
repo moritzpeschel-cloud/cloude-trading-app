@@ -28,6 +28,14 @@ const eur = v => (v >= 0 ? '+' : '−') + Math.abs(v).toLocaleString('de-DE', { 
 const brokerOk = () => B.mode !== 'mt5' || MT5.connected();
 // Verlust-Bremse: Rückgang vom Höchststand der Equity -> ab 10 % halbes Risiko, ab 20 % keine neuen Trades
 // Eigene Trades (Paper: alle; MT5: nur Magic 261118) – Grundlage für Euro-Limits, Tagesbilanz und Verlust-Bremse
+// Prop-Firmen messen den Tagesverlust oft vom Höchststand (Kontostand ODER Equity) zu Tagesbeginn – zurückgegebener Buchgewinn zählt mit,
+// der Tageswechsel ist je Firma anders (00:00 UTC, 17:00 New York …). Vorsichtig und zeitzonenunabhängig: Höchststand der eigenen Bilanz der letzten 24 h.
+const EQ_FILE = path.join(DIR, 'eq24.json'); let EQ24 = []; try { EQ24 = JSON.parse(fs.readFileSync(EQ_FILE, 'utf8')).filter(x => Array.isArray(x)); } catch (_) {}
+let EQ_SAVED = 0;
+function eqTrack(total, now = Date.now()) {
+  const last = EQ24[EQ24.length - 1]; if (!last || now - last[0] >= 60e3) EQ24.push([now, total]); else last[1] = Math.max(last[1], total);
+  while (EQ24.length && EQ24[0][0] < now - 864e5) EQ24.shift();
+  if (now - EQ_SAVED > 300e3) { EQ_SAVED = now; try { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(EQ_FILE, JSON.stringify(EQ24)); } catch (_) {} } }
 function ownBook() { const acc = B.acc(), today = U.berlin().date, isToday = t => t && U.berlin(t).date === today;
   const hist = acc.hist || [], pos = acc.pos || [];
   const closedToday = hist.filter(h => isToday(h.close)), realizedLoss = -closedToday.filter(h => h.pnl < 0).reduce((a, h) => a + h.pnl, 0), realizedNet = closedToday.reduce((a, h) => a + (h.pnl || 0), 0);
@@ -36,8 +44,16 @@ function ownBook() { const acc = B.acc(), today = U.berlin().date, isToday = t =
   const openRisk = pos.reduce((a, p) => a + remRisk(p), 0), upnl = pos.reduce((a, p) => a + (p.upnl || 0), 0);
   const entriesToday = pos.filter(p => isToday(p.open)).length + hist.filter(h => isToday(h.open)).length;
   const symsToday = [...new Set([...pos.filter(p => isToday(p.open)), ...hist.filter(h => isToday(h.open))].map(x => x.sym))];
-  let run = 0, pk = 0; for (const h of [...hist].sort((a, b) => a.close - b.close)) { run += h.pnl || 0; pk = Math.max(pk, run); } const total = run + upnl; pk = Math.max(pk, total);
-  return { realizedLoss, realizedNet, openRisk, upnl, today: realizedNet + upnl, entriesToday, symsToday, total, ddEur: Math.max(0, pk - total) }; }
+  const now = Date.now(); let run = 0, pk = 0, pk24 = -Infinity;
+  for (const h of [...hist].sort((a, b) => a.close - b.close)) { if (h.close >= now - 864e5) pk24 = Math.max(pk24, run); run += h.pnl || 0; pk = Math.max(pk, run); if (h.close >= now - 864e5) pk24 = Math.max(pk24, run); }
+  const total = run + upnl; pk = Math.max(pk, total);
+  // Ergebnis, falls jetzt alle Stops greifen (Stop im Gewinn → positiver Beitrag)
+  const stopPnl = p => { const d0 = Math.abs(p.entry - (p.sl0 ?? p.sl)) || 1; if (p.riskEur) return -p.riskEur * p.dir * (p.entry - p.sl) / d0;
+    const inst = I.get(p.sym); return inst ? PAPER.toEur(p.sym, p.dir * (p.sl - p.entry) * p.lots * inst.cs, p.entry) : 0; };
+  const worst = run + pos.reduce((a, p) => a + stopPnl(p), 0);
+  eqTrack(total, now); for (const [, v] of EQ24) pk24 = Math.max(pk24, v); pk24 = Math.max(pk24, total);
+  const gbk24 = Math.max(0, pk24 - total), open24 = Math.max(0, total - worst);
+  return { realizedLoss, realizedNet, openRisk, upnl, today: realizedNet + upnl, entriesToday, symsToday, total, ddEur: Math.max(0, pk - total), gbk24, open24, used24: gbk24 + open24 }; }
 function ddState(eq) { let dd, ddEur = null;
   if (CFG.riskMode === 'eur') { ddEur = ownBook().ddEur; dd = ddEur / (100 * PAPER.ccyToEur(CFG.riskEur, CFG.riskCcy)); }   // Bot-Budget = 100 × Risiko je Trade (5 € → 500 €)
   else { const acc = B.acc(); let pk = acc.start || eq; for (const [, e] of acc.curve || []) pk = Math.max(pk, e); pk = Math.max(pk, eq); dd = pk > 0 ? Math.max(0, (pk - eq) / pk) : 0; }
@@ -224,7 +240,7 @@ function snapshot() {
     pos: acc.pos.map(p => ({ id: p.id, sym: p.sym, dir: p.dir, lots: p.lots, entry: p.entry, sl: p.sl, tp: p.tp, sl0: p.sl0, open: p.open, upnl: p.upnl, last: p.last, by: p.by, be: p.be, dp: I.get(p.sym).dp, R: U.round(p.dir * (p.last - p.entry) / Math.abs(p.entry - p.sl0), 2), meta: p.meta })),
     orders: acc.orders.map(o => ({ id: o.id, sym: o.sym, dir: o.dir, lots: o.lots, limit: o.limit, sl: o.sl, tp: o.tp, expires: o.expires, by: o.by, dp: I.get(o.sym).dp })),
     hist: acc.hist.slice(0, 60).map(h => ({ ...h, dp: I.get(h.sym) ? I.get(h.sym).dp : 2 })),
-    perf: perfCheck(), dd: ddState(eq), daily: { last: DAILY.reports()[0] || null, paused: DAILY.pauses(), hour: DAILY.REPORT_HOUR }, own: { today: U.round(ob.today, 2), total: U.round(ob.total, 2), realizedLoss: U.round(ob.realizedLoss, 2), openRisk: U.round(ob.openRisk, 2), entriesToday: ob.entriesToday, ddEur: U.round(ob.ddEur, 2), fx: PAPER.eurToCcy(1, CFG.riskCcy), cur: PAPER.sym$(CFG.riskCcy) },
+    perf: perfCheck(), dd: ddState(eq), daily: { last: DAILY.reports()[0] || null, paused: DAILY.pauses(), hour: DAILY.REPORT_HOUR }, own: { today: U.round(ob.today, 2), total: U.round(ob.total, 2), realizedLoss: U.round(ob.realizedLoss, 2), openRisk: U.round(ob.openRisk, 2), entriesToday: ob.entriesToday, ddEur: U.round(ob.ddEur, 2), gbk24: U.round(ob.gbk24, 2), open24: U.round(ob.open24, 2), used24: U.round(ob.used24, 2), fx: PAPER.eurToCcy(1, CFG.riskCcy), cur: PAPER.sym$(CFG.riskCcy) },
     scanner: S.scanner, focus: f, journal: S.journal.slice(0, 60), alarms: ALARMS.filter(a => !a.done), alarmLog: S.alarmLog.slice(0, 20), kongress: { ...K.state(), latest: K.latest(12) } };
 }
 function start({ notify } = {}) {
@@ -253,4 +269,4 @@ async function dailyReport(manual = false) {
   NOTIFY({ id: 'daily:' + rep.date, kind: 'report', color: rep.findings.some(f => f.lvl === 'warn') || rep.actions.length ? 'red' : 'neutral', title: `📋 Tagesbericht ${d}: ${t.closed ? eur(t.pnl) + ' · ' + t.closed + ' Trade(s)' : 'keine Trades'}`, body: String(top).slice(0, 200) });
   return rep; }
 const calHealth = () => { const N = require('./news'), c = N.calendarPause(); return { ok: c.ok, paused: c.paused, next: c.next ? { title: c.next.title, t: new Date(c.next.t).toISOString() } : null, note: c.note }; };
-module.exports = { dailyReport, reports: () => DAILY.reports(), calHealth, mt5Health, mt5Note: o => MT5.note(o), mt5Sync, mt5Poll: () => MT5.poll(), _alarms: alarms, start, stop, cycle, snapshot, analyze, setConfig, addAlarm, delAlarm, closeAll, closeOne, resetAccount, cfg: () => CFG, _S: S };
+module.exports = { _eq24: () => EQ24, _ownBook: ownBook, dailyReport, reports: () => DAILY.reports(), calHealth, mt5Health, mt5Note: o => MT5.note(o), mt5Sync, mt5Poll: () => MT5.poll(), _alarms: alarms, start, stop, cycle, snapshot, analyze, setConfig, addAlarm, delAlarm, closeAll, closeOne, resetAccount, cfg: () => CFG, _S: S };

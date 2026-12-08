@@ -115,9 +115,9 @@ function risiko(sym, sig, plan, tm, an, nw, ctx) {
   if (ctx.broker === false) add(false, 'MT5 verbunden', 'Brücke meldet sich nicht – Order wird nicht gesendet');
   add(open, 'Markt offen', open ? 'Handelszeit' : 'Markt geschlossen / Daten veraltet');
   if (cfg.riskMode === 'eur' && ctx.own) {   // wie trader-risk: Verluste heute + offenes Risiko bis zu den Stops + diese Order ≤ Tageslimit (nur eigene Trades)
-    const o = ctx.own, newR = ctx.newRisk || 0, sum = o.realizedLoss + o.openRisk + newR;
+    const o = ctx.own, newR = ctx.newRisk || 0, day = o.realizedLoss + o.openRisk, sum = Math.max(day, o.used24 || 0) + newR;
     const dLim = B.ccyToEur(cfg.maxDailyLossEur, cfg.riskCcy), cc = v => `${B.eurToCcy(v, cfg.riskCcy).toFixed(2)} ${B.sym$(cfg.riskCcy)}`;
-    add(sum <= dLim + 1e-9, 'Tageslimit (eigene Trades)', `Verlust heute ${cc(o.realizedLoss)} + offenes Risiko ${cc(o.openRisk)} + diese Order ${cc(newR)} = ${cc(sum)} (max. ${cfg.maxDailyLossEur} ${B.sym$(cfg.riskCcy)})`);
+    add(sum <= dLim + 1e-9, 'Tageslimit (eigene Trades)', (o.used24 || 0) > day ? `Rückgang vom 24-h-Höchststand ${cc(o.gbk24 || 0)} + Risiko bis zu den Stops ${cc(o.open24 || 0)} + diese Order ${cc(newR)} = ${cc(sum)} (max. ${cfg.maxDailyLossEur} ${B.sym$(cfg.riskCcy)})` : `Verlust heute ${cc(o.realizedLoss)} + offenes Risiko ${cc(o.openRisk)} + diese Order ${cc(newR)} = ${cc(sum)} (max. ${cfg.maxDailyLossEur} ${B.sym$(cfg.riskCcy)})`);
     add(o.entriesToday < cfg.maxTradesDay, 'Max. Trades heute', `${o.entriesToday}/${cfg.maxTradesDay}`);
     add(!o.symsToday.includes(sym), 'Kein 2. Einstieg heute im selben Markt', o.symsToday.includes(sym) ? 'heute schon gehandelt' : 'frei');
   } else add(dayPnl > -cfg.maxDailyLossPct / 100 * acc.dayStart.eq, 'Tageslimit', `Heute ${dayPnl.toFixed(2)} € (Limit −${(cfg.maxDailyLossPct / 100 * acc.dayStart.eq).toFixed(0)} €)`);
