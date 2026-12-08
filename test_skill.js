@@ -118,5 +118,12 @@ const U = require('./bot/util'), T = require('./bot/ta'), MC = require('./bot/mo
   const nowK = Date.parse('2026-12-08T10:25:00Z'), bk = [{ t: Date.parse('2026-12-08T09:00:00Z'), c: 1 }, { t: Date.parse('2026-12-08T10:00:00Z'), c: 2 }];
   M.markLive(bk, 3600e3, nowK); assert.equal(H2.lastClosed(bk), 0, 'laufende Kerze wird übersprungen');
   M.markLive(bk, 3600e3, Date.parse('2026-12-08T11:00:01Z')); assert.equal(H2.lastClosed(bk), 1, 'nach Stundenende zählt sie');
+  // Märkte, die der Broker nicht anbietet, werden nicht als Order geschickt
+  MT.sync({ account: acct, positions: [], orders: [], closed: [], prices: { US500: 6900, XAUUSD: 3700 } }, {});
+  assert.ok(MT.offered('US500') && !MT.offered('ETHUSD'), 'Broker-Angebot erkannt');
+  const rkNo = H2.risiko(...okArgs, { ...base, own: { realizedLoss: 0, openRisk: 0, entriesToday: 0, symsToday: [] }, newRisk: 4, brokerOffers: false });
+  assert.ok(!rkNo.ok && rkNo.checks.some(c => /Beim Broker handelbar/.test(c.name)), 'nicht angebotener Markt → keine Order');
+  DY._reset(); rep = DY.build({ hist: [], journal: [{ kind: 'skip', t: yd, text: 'ETHUSD VERKAUF (Trend-Rücksetzer, Note 60) – nicht gehandelt: Risiko-Veto: Beim Broker handelbar, Tageslimit (eigene Trades)' }] }, nowR);
+  assert.ok(rep.skips['Beim Broker handelbar'] === 1, 'echter Veto-Grund gezählt'); assert.ok(rep.findings.some(f => /nicht anbietet/.test(f.text)), 'verpasste Signale wegen Broker im Bericht');
   console.log('trader-skill: alle Tests bestanden'); process.exit(0);
 })().catch(e => { console.error('FEHLER', e); process.exit(1); });

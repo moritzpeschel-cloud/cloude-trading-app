@@ -67,6 +67,7 @@ function sync(b, ourPrices = {}) {
   if (a.trade_mode !== 0 && a.trade_mode !== 'DEMO') { S.account = null; S.blocked = 'Kein Demo-Konto – Brücke gesperrt'; return { ok: false, error: S.blocked }; }
   S.blocked = null; S.account = { login: a.login, server: String(a.server || '').slice(0, 60), company: String(a.company || '').slice(0, 60), currency: a.currency || 'EUR', balance: +a.balance || 0, equity: +a.equity || 0, leverage: a.leverage };
   if (ourPrices.EURUSD) EURUSD = ourPrices.EURUSD;
+  if (b.prices && Object.keys(b.prices).length) S.brokerSyms = Object.keys(b.prices).sort();   // Märkte, die der Broker tatsächlich anbietet (Brücke liefert Kurse)
   // Versatz Broker-Kurs vs. Bot-Kurs je Symbol (geglättet)
   for (const [sym, px] of Object.entries(b.prices || {})) { const o = ourPrices[sym]; if (!(px > 0) || !(o > 0)) continue; const d = px - o; if (Math.abs(d) / o > .05) continue; S.offset[sym] = S.offset[sym] == null ? d : S.offset[sym] * .8 + d * .2; }
   // Ergebnisse der Befehle
@@ -95,6 +96,7 @@ function sync(b, ourPrices = {}) {
   save(); return { ok: true, ...poll() };
 }
 const ensure = () => { if (!S) load(); };
-const status = () => S ? { srvOffH: S.srvOffH ?? null, diag: { ...DIAG }, connected: connected(), lastSync: S.lastSync || null, account: S.account, blocked: S.blocked || null, queue: S.queue.length, magic: MAGIC, offset: Object.fromEntries(Object.entries(S.offset).map(([k, v]) => [k, U.round(v, 5)])) } : { connected: false };
+const offered = sym => !S || !S.brokerSyms || S.brokerSyms.includes(sym);
+const status = () => S ? { brokerSyms: S.brokerSyms || null, srvOffH: S.srvOffH ?? null, diag: { ...DIAG }, connected: connected(), lastSync: S.lastSync || null, account: S.account, blocked: S.blocked || null, queue: S.queue.length, magic: MAGIC, offset: Object.fromEntries(Object.entries(S.offset).map(([k, v]) => [k, U.round(v, 5)])) } : { connected: false };
 module.exports = { mode: 'mt5', load, save, reset() { throw new Error('MT5-Konto kann nicht zurückgesetzt werden – im Demo-Konto beim Broker zurücksetzen'); }, open, placeLimit, close, tick, equity, mark, stats, acc,
-  setFx: p => { if (p > .5 && p < 2) EURUSD = p; }, toEur: require('./broker').toEur, poll, sync, status, connected, cancel, note, MAGIC, _S: () => S };
+  setFx: p => { if (p > .5 && p < 2) EURUSD = p; }, toEur: require('./broker').toEur, poll, sync, status, connected, cancel, note, offered, MAGIC, _S: () => S };

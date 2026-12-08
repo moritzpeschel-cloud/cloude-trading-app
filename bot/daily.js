@@ -24,7 +24,7 @@ function build({ hist = [], journal = [], expect = {}, perf = null, cfg = {}, mo
   const y = day(now - 864e5), inY = t => t && day(t) === y, c = D.count[y] || {};
   const closed = hist.filter(h => inY(h.close)), opened = hist.filter(h => inY(h.open)).length;
   const pnl = closed.reduce((a, h) => a + (h.pnl || 0), 0), Rs = closed.filter(h => h.R != null).map(h => h.R);
-  const skips = {}; for (const j of journal.filter(j => j.kind === 'skip' && inY(j.t))) { const m = /nicht gehandelt: ([^:–(]+)/.exec(j.text); const k = (m ? m[1] : 'sonstiges').trim().slice(0, 60); skips[k] = (skips[k] || 0) + 1; }
+  const skips = {}; for (const j of journal.filter(j => j.kind === 'skip' && inY(j.t))) { const m = /nicht gehandelt: (?:Risiko-Veto: )?([^–(]+)/.exec(j.text); const k = (m ? m[1].split(',')[0] : 'sonstiges').trim().slice(0, 60); skips[k] = (skips[k] || 0) + 1; }
   const F = [], A = [];   // Befunde, automatische Aktionen
   const add = (lvl, text) => F.push({ lvl, text });
   // 1) Ausführung & Technik
@@ -35,6 +35,8 @@ function build({ hist = [], journal = [], expect = {}, perf = null, cfg = {}, mo
   // 2) Risiko & Handel
   const skipTop = Object.entries(skips).sort((a, b) => b[1] - a[1]);
   if (skipTop.length) add('info', `Ausgelassene Signale: ${skipTop.slice(0, 4).map(([k, v]) => `${k} (${v}×)`).join(', ')}.`);
+  const notOffered = Object.entries(skips).filter(([k]) => /Beim Broker handelbar/.test(k)).reduce((a, [, v]) => a + v, 0);
+  if (notOffered) add('warn', `${notOffered} Signal(e) verpasst, weil dein MT5-Konto den Markt nicht anbietet (z. B. BTC/ETH bei MetaQuotes-Demo) – Broker mit Krypto-Demo oder Paper-Konto nutzen.`);
   const untrad = scanner.filter(r => r.play && r.tradeable === false).map(r => r.sym);
   if (untrad.length) add('info', `Mit ${cfg.riskEur ?? '?'} € je Trade nicht handelbar: ${untrad.join(', ')} – erst bei höherem Risiko je Trade möglich.`);
   const dayLoss = -closed.filter(h => h.pnl < 0).reduce((a, h) => a + h.pnl, 0);
