@@ -55,4 +55,8 @@ function build({ hist = [], journal = [], expect = {}, perf = null, cfg = {}, mo
 }
 // Fällig? (ab 07:00 Berlin, einmal pro Tag)
 const due = (now = Date.now()) => { const b = U.berlin(now); return b.h >= REPORT_HOUR && D.lastDate !== b.date; };
-module.exports = { note, build, due, pausedUntil, reports: () => D.reports, pauses: () => ({ ...D.pauses }), REPORT_HOUR, _reset() { D = { reports: [], pauses: {}, count: {}, lastDate: null }; } };
+// Betriebszahlen der letzten 7 Tage (ohne Beträge) – für die öffentliche Statusseite / Ferndiagnose
+function ops(days = 7) { const ks = Object.keys(D.count).sort().slice(-days), sum = k => ks.reduce((a, d) => a + (D.count[d][k] || 0), 0);
+  let why = null; for (const d of ks.slice().reverse()) { const w = D.count[d].rejectWhy; if (w) { why = Object.keys(w).pop(); break; } }
+  return { days: ks.length, rejects: sum('rejects'), lastRejectWhy: why, errors: sum('errors'), mt5DownMin: Math.round(sum('mt5DownMin')) }; }
+module.exports = { ops, note, build, due, pausedUntil, reports: () => D.reports, pauses: () => ({ ...D.pauses }), REPORT_HOUR, _reset() { D = { reports: [], pauses: {}, count: {}, lastDate: null }; } };

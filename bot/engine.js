@@ -236,8 +236,8 @@ const mt5Sync = b => { const r = MT5.sync(b, priceMap());
     NOTIFY({ id: 'mt5on:' + (a.login || '') + ':' + U.berlin().date, kind: 'alert', color: 'green', title: '🔌 MT5-Demo verbunden', body: `Konto ${a.login || ''} · ${a.server || ''} – der Bot handelt jetzt dort` }); }
   return r; };
 // öffentlicher Kurzstatus (ohne Kontonummer/Server): für /healthz
-const mt5Health = () => { const st = MT5.status(), d = st.diag || {}, ago = t => t ? Math.round((Date.now() - t) / 1000) : null;
-  return { mode: CFG.broker, connected: !!st.connected, lastSyncS: ago(st.lastSync), lastPollS: ago(d.poll), lastHelloS: ago(d.hello), tokenFailS: ago(d.authFail), problem: st.blocked || d.bridgeError || null }; };
+const mt5Health = () => { const st = MT5.status(), d = st.diag || {}, ago = t => t ? Math.round((Date.now() - t) / 1000) : null, h = B.acc() ? B.acc().hist || [] : [], wk = Date.now() - 7 * 864e5;
+  return { trades7d: h.filter(x => x.open >= wk).length + (B.acc() ? B.acc().pos.filter(p => p.open >= wk).length : 0), openNow: B.acc() ? B.acc().pos.length : 0, ops7d: DAILY.ops(7), srvOffH: st.srvOffH ?? null, mode: CFG.broker, connected: !!st.connected, lastSyncS: ago(st.lastSync), lastPollS: ago(d.poll), lastHelloS: ago(d.hello), tokenFailS: ago(d.authFail), problem: st.blocked || d.bridgeError || null }; };
 // Tagesbericht (07:00 Berlin): Vortag auswerten, schützende Maßnahmen, Push aufs Handy
 async function dailyReport(manual = false) {
   const N = require('./news'); const rep = DAILY.build({ hist: B.acc().hist || [], journal: S.journal, expect: S.expect || {}, perf: perfCheck(), cfg: CFG, mode: B.mode === 'mt5' ? 'mt5' : 'paper', cal: N.calendarPause(), scanner: S.scanner, manual });
