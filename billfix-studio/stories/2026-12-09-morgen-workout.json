@@ -1,0 +1,38 @@
+{
+ "id": "2026-12-09-morgen-workout",
+ "slot": "Morgen",
+ "title": "Das Rechnungs-Workout",
+ "logline": "Physiotherapeutin Lena zählt runter: drei schnelle Morgen-Übungen mit Billfix – Rechnung mit QR-Code, Mahnung mit Teilzahlung, Ordner fürs Steuerbüro. Ohne Abo-Gewicht.",
+ "format": "Fitness-Challenge (Morgen-Workout)",
+ "hook_type": "Countdown",
+ "hook": "3, 2, 1: Dein Morgen-Workout gegen teure Rechnungs-Abos!",
+ "protagonist": "Physiotherapeutin Lena",
+ "features": ["Bezahl-QR-Code", "Mahnwesen/Teilzahlungen", "Steuerbüro-Ordner"],
+ "voice": "karlsson",
+ "tempo": 1.08,
+ "palette": "ember",
+ "music": {"style": "pulse", "bpm": 124, "root": 55, "seed": 17, "drop_at": null},
+ "scenes": [
+  {"type": "counter", "vo": "Drei, zwei, eins! Dein *Morgen-Workout* gegen teure Rechnungs-Abos.",
+   "props": {"pre": "MORGEN-WORKOUT", "from": 3, "to": 1, "decimals": 0, "suffix": "", "post": "gegen teure *Rechnungs-Abos*"}, "min": 2.4},
+  {"type": "kinetic", "tr": "whip", "vo": "Coach heute: Physiotherapeutin Lena. Drei Übungen, null Ausreden. Los geht's!",
+   "props": {"lines": ["Coach:", "*Lena*,", "Physio-", "therapeutin"], "size": 120, "top": 380}},
+  {"type": "ui", "tr": "slide", "vo": "Übung eins: Rechnung schreiben, mit *Bezahl-QR-Code*. Patient scannt, zahlt. Weiter!",
+   "props": {"seg": "qr", "label": "Übung 1 · Bezahl-QR-Code"}},
+  {"type": "ui", "tr": "whip", "vo": "Übung zwei: Jemand zahlt nicht? *Mahnung* raus, *Teilzahlung* erlauben. Locker bleiben!",
+   "props": {"seg": "dunning", "label": "Übung 2 · Mahnung & Teilzahlung"}},
+  {"type": "ui", "tr": "zoom", "vo": "Übung drei: Der *Ordner fürs Steuerbüro*. Fertig. Kein Schwitzen.",
+   "props": {"seg": "taxoffice", "label": "Übung 3 · Steuerbüro-Ordner"}},
+  {"type": "stamp", "tr": "flash", "vo": "Und kein Abo-Gewicht auf den Schultern.",
+   "props": {"text": "KEIN ABO", "sub": "Keine monatlichen Kosten."}},
+  {"type": "price", "tr": "zoom", "vo": "Billfix kostet einmal *hundertneunundvierzig Euro*. Ohne Cloud, ohne Konto, alles lokal auf deinem PC.",
+   "props": {"kicker": "EINMAL ZAHLEN", "sub": "Keine Cloud. *100 % lokal.*"}},
+  {"type": "endcard", "tr": "blur", "vo": "Cool-down: Kaffee holen und tief durchatmen. Deine Rechnungen stehen schon.", "min": 3.2,
+   "props": {"line": "Cool-down: Kaffee. Rechnungen *erledigt.*", "pills": ["149 € einmalig", "Kein Abo", "100 % lokal"]}}
+ ],
+ "captions": {
+  "tiktok": "3, 2, 1 – Morgen-Workout gegen teure Rechnungs-Abos! 💪\nDrei Übungen: QR-Code-Rechnung, Mahnung mit Teilzahlung, Ordner fürs Steuerbüro. Billfix: einmal 149 €, kein Abo.\n#physiotherapie #selbstständig #kleinunternehmer #rechnungschreiben #mahnung #steuerbüro #billfix",
+  "instagram": "3, 2, 1 – dein Morgen-Workout gegen teure Rechnungs-Abos! 💪\n\nCoach Lena (Physiotherapeutin) zeigt drei Übungen, bei denen keiner ins Schwitzen kommt.\n\n✅ Übung 1: Rechnung mit Bezahl-QR-Code\n✅ Übung 2: Mahnung raus, Teilzahlung erlauben\n✅ Übung 3: Fertiger Ordner fürs Steuerbüro\n\nBillfix kostet einmal 149 € – kein Abo, keine Cloud, 100 % lokal auf deinem PC.\nSchick das an jemanden, der morgens noch Rechnungen stemmt. 🏋️\n#selbstständig #physio #rechnungen #billfix",
+  "youtube": {"title": "Rechnungsprogramm ohne Abo: Morgen-Workout in 3 Übungen #shorts", "text": "Drei Übungen mit Billfix: Rechnung mit Bezahl-QR-Code, Mahnung mit Teilzahlung und der fertige Ordner fürs Steuerbüro. Einmal 149 €, kein Abo, keine Cloud – alles lokal auf deinem PC."}
+ }
+}
