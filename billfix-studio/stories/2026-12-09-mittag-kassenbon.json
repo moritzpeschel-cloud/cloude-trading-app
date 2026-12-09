@@ -1,0 +1,122 @@
+{
+ "id": "2026-12-09-mittag-kassenbon",
+ "slot": "Mittag",
+ "title": "Aylins Kassenbon",
+ "logline": "Café-Besitzerin Aylin rechnet nach: 29,90 € Abo im Monat, fünf Jahre lang – fast 1.800 € nur fürs Rechnungen schreiben. Sie wechselt zu Billfix: ein Bon, einmal 149 €.",
+ "format": "Der Kassenbon",
+ "hook_type": "Schock-Zahl",
+ "hook": "1.794 € – nur fürs Rechnungen schreiben?",
+ "protagonist": "Café-Besitzerin Aylin",
+ "features": [
+  "Artikelstamm",
+  "100 % lokal"
+ ],
+ "voice": "pavoque",
+ "tempo": 1.07,
+ "palette": "plum",
+ "music": {
+  "style": "lofi",
+  "bpm": 92,
+  "root": 53,
+  "seed": 31
+ },
+ "scenes": [
+  {
+   "type": "kinetic",
+   "vo": "Fast *achtzehnhundert Euro*. Nur, um Rechnungen zu schreiben?",
+   "min": 2.8,
+   "props": {
+    "lines": [
+     "*1.794 €*",
+     "nur für",
+     "Rechnungen?"
+    ],
+    "size": 150,
+    "top": 360
+   }
+  },
+  {
+   "type": "receipt",
+   "tr": "whip",
+   "vo": "Café-Besitzerin Aylin hat nachgerechnet. Gleich siehst du, was sie jetzt macht.",
+   "props": {
+    "img": "abo"
+   }
+  },
+  {
+   "type": "typewriter",
+   "tr": "slide",
+   "vo": "Neunundzwanzig neunzig im Monat. Fünf Jahre lang. Für ein Abo.",
+   "props": {
+    "text": "29,90 € × 12\n× 5 Jahre\n= *1.794 €*",
+    "size": 104
+   }
+  },
+  {
+   "type": "question",
+   "tr": "zoom",
+   "vo": "Weiterzahlen? *Nein.*",
+   "props": {
+    "q": "Was macht Aylin?",
+    "options": [
+     "Weiterzahlen",
+     "Wechseln zu Billfix"
+    ],
+    "pick": 1
+   }
+  },
+  {
+   "type": "ui",
+   "tr": "whip",
+   "vo": "Sie schreibt ihre Rechnungen jetzt in *Billfix*. Artikel einmal anlegen, fertig.",
+   "props": {
+    "seg": "invoice",
+    "label": "Rechnung schreiben"
+   }
+  },
+  {
+   "type": "ui",
+   "tr": "slide",
+   "vo": "Ihre Artikel? Liegen im *Artikelstamm*.",
+   "props": {
+    "seg": "customers",
+    "label": "Artikelstamm"
+   }
+  },
+  {
+   "type": "receipt",
+   "tr": "flash",
+   "vo": "Bezahlt hat sie *einmal*. 149 Euro.",
+   "props": {
+    "img": "bon"
+   }
+  },
+  {
+   "type": "stamp",
+   "tr": "zoom",
+   "vo": "Kein Abo, keine Cloud. Alles lokal auf ihrem PC.",
+   "props": {
+    "text": "KEIN ABO",
+    "sub": "Keine Cloud. Kein Konto."
+   }
+  },
+  {
+   "type": "endcard",
+   "tr": "blur",
+   "vo": "Fast achtzehnhundert Euro? Nicht mit Billfix.",
+   "min": 3.0,
+   "props": {
+    "line": "Statt *1.794 €*: einmal 149 €.",
+    "pills": [
+     "149 € einmalig",
+     "Kein Abo",
+     "100 % lokal"
+    ]
+   }
+  }
+ ],
+ "captions": {
+  "instagram": "1.794 € – nur fürs Rechnungen schreiben? ☕️ Rechnungsprogramm ohne Abo\n\nCafé-Besitzerin Aylin hat nachgerechnet: 29,90 € im Monat, 5 Jahre lang = 1.794 € für ein Rechnungs-Abo.\n\nJetzt schreibt sie ihre Rechnungen mit Billfix:\n✅ Artikel einmal im Artikelstamm anlegen, immer wieder nutzen\n✅ Einmal 149 € – kein Abo\n✅ Keine Cloud, kein Konto, 100 % lokal auf dem PC\n\nWas zahlst du im Monat für dein Rechnungsprogramm? 0 € / 10 € / 20 €+ 👇\nSchick das an die Café-Besitzerin oder den Selbstständigen, der noch jeden Monat zahlt.\n\n#rechnungsprogramm #selbstständig #cafe #kleinunternehmer #ohneabo",
+  "tiktok": "1.794 € – nur fürs Rechnungen schreiben? ☕️ Aylin rechnet nach und wechselt zu Billfix: einmal 149 €, kein Abo, 100 % lokal. Was zahlst du im Monat? 👇\n#rechnungsprogramm #selbstständig #cafebesitzerin #kleinunternehmer #ohneabo #billfix"
+ }
+}
