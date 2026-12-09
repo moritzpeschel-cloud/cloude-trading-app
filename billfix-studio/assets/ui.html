@@ -1,0 +1,325 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000;overflow:hidden;font-family:Inter,sans-serif;-webkit-font-smoothing:antialiased}
+.scr{position:absolute;left:0;top:0;display:none;overflow:hidden}
+.abs{position:absolute}
+:root{--navy:#0A1B33;--navy2:#0F2747;--teal:#19D3C5;--teal2:#0FB5B0;--or:#FF8A1E;--red:#E5484D;--ink:#1B2433;--mut:#6B778C;--line:#E6EAF0}
+/* ---------- PHONE ---------- */
+#phone{width:1080px;height:2340px;background:radial-gradient(120% 70% at 30% 20%,#23365c 0,#0d1730 45%,#05070f 100%)}
+#phone .clk{left:0;right:0;top:330px;text-align:center;color:#fff;font:300 300px/1 "Inter Display";letter-spacing:-.04em;opacity:.95}
+#phone .dt{left:0;right:0;top:250px;text-align:center;color:#dfe6f5;font:500 52px Inter}
+.nt{left:44px;right:44px;height:250px;border-radius:56px;background:rgba(235,240,250,.80);padding:40px 46px;display:flex;gap:34px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.nt .ic{width:110px;height:110px;border-radius:26px;flex:none;display:grid;place-items:center;font:800 54px Inter;color:#fff}
+.nt .tx{flex:1;min-width:0}.nt .h{display:flex;justify-content:space-between;font:700 44px Inter;color:#111}.nt .h i{font:400 38px Inter;color:#666;font-style:normal}
+.nt .b{font:400 42px/1.3 Inter;color:#222;margin-top:8px}.nt .b b{color:#c4242b}
+#phone .sl{left:330px;right:330px;bottom:40px;height:14px;border-radius:9px;background:#fff;opacity:.85}
+#phone .blk{inset:0;background:#000}
+/* ---------- DESKTOP common ---------- */
+.desk{width:1920px;height:1080px;background:linear-gradient(135deg,#1c3b63,#0b1a30 60%,#081222)}
+.task{position:absolute;left:0;right:0;bottom:0;height:56px;background:rgba(22,28,40,.92);display:flex;align-items:center;justify-content:center;gap:14px;border-top:1px solid rgba(255,255,255,.07)}
+.task i{width:36px;height:36px;border-radius:8px;background:rgba(255,255,255,.14);display:block}
+.task .tm{position:absolute;right:22px;color:#dfe6f5;font:500 15px/1.3 Inter;text-align:right}
+.win{background:#fff;border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.5);overflow:hidden}
+.tb{height:46px;background:#F3F5F8;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 16px;gap:12px;font:500 15px Inter;color:#333}
+.tb .ctl{margin-left:auto;display:flex;gap:26px;color:#666;font-size:16px}
+.url{flex:1;max-width:760px;height:30px;border-radius:15px;background:#fff;border:1px solid #dde2ea;display:flex;align-items:center;padding:0 14px;color:#555;font:400 14px Inter;gap:8px}
+.cur{width:26px;height:38px;z-index:99}
+/* ---------- BANK ---------- */
+.bk{left:110px;top:60px;width:1700px;height:930px}
+.bkh{height:84px;background:#0E3B6E;display:flex;align-items:center;padding:0 34px;color:#fff;font:700 26px Inter;gap:14px}
+.bkh .lgo{width:40px;height:40px;border-radius:10px;background:#E8F0FF;color:#0E3B6E;display:grid;place-items:center;font:900 22px Inter}
+.bkh nav{margin-left:60px;display:flex;gap:36px;font:500 17px Inter;opacity:.85}
+.bkb{display:flex;height:800px}
+.bkl{flex:1;padding:30px 38px}
+.bkr{width:520px;background:#F7F9FC;border-left:1px solid var(--line);padding:30px}
+.flt{display:flex;gap:10px;margin:14px 0 18px}.flt span{padding:8px 16px;border-radius:20px;border:1px solid #d5dbe5;font:500 15px Inter;color:#445}.flt .on{background:#0E3B6E;color:#fff;border-color:#0E3B6E}
+.rows{height:600px;overflow:hidden;position:relative;border-top:1px solid var(--line)}
+.row{height:66px;display:flex;align-items:center;border-bottom:1px solid var(--line);font:400 17px Inter;color:var(--ink);padding:0 8px}
+.row .d{width:130px;color:var(--mut)}.row .ic2{width:40px;height:40px;border-radius:10px;margin-right:16px;display:grid;place-items:center;color:#fff;font:700 16px Inter}
+.row .n{flex:1}.row .n small{display:block;color:var(--mut);font-size:13px;margin-top:2px}.row .a{font:600 18px Inter;color:#C4242B}
+.row.hl{background:#FFF3F3}
+.kp{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin-bottom:18px}
+.kp .l{font:500 15px Inter;color:var(--mut)}.kp .v{font:700 54px "Inter Display";color:#C4242B;letter-spacing:-.02em;margin-top:6px}.kp .v2{font:700 32px "Inter Display";color:var(--ink);margin-top:4px}
+.bar{height:10px;border-radius:6px;background:#EEF1F5;margin-top:14px;overflow:hidden}.bar i{display:block;height:100%;background:#E5484D}
+.toast{right:40px;top:70px;width:470px;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:20px 22px;display:flex;gap:16px;z-index:50}
+.toast .ic{width:48px;height:48px;border-radius:12px;background:#E5484D;color:#fff;display:grid;place-items:center;font:800 22px Inter;flex:none}
+.toast b{font:700 17px Inter;color:#111}.toast p{font:400 15px/1.35 Inter;color:#444;margin-top:4px}
+/* ---------- BILLFIX APP ---------- */
+.app{left:70px;top:40px;width:1780px;height:960px}
+.ab{display:flex;height:914px}
+.sb{width:250px;background:var(--navy);padding:24px 16px;color:#B9C7DD}
+.sb .lg{display:flex;align-items:center;gap:12px;color:#fff;font:900 27px "Inter Display";margin:0 8px 30px}.sb .lg span{color:var(--or)}
+.sb .it{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:10px;font:500 16px Inter;margin-bottom:4px}
+.sb .it i{width:18px;height:18px;border-radius:5px;border:2px solid currentColor;opacity:.8}
+.sb .it.on{background:rgba(25,211,197,.14);color:#fff}.sb .it.on i{border-color:var(--teal);background:var(--teal)}
+.sb .lic{position:absolute;bottom:24px;left:16px;width:218px;border-radius:12px;background:rgba(255,255,255,.06);padding:14px;font:500 13px/1.5 Inter;color:#9fb1cc}.sb .lic b{color:#fff;display:block;font-size:15px}
+.mn{flex:1;background:#F5F7FA;position:relative;overflow:hidden}
+.pg{position:absolute;inset:0;padding:30px 36px;display:none}
+.h1{font:800 32px "Inter Display";color:var(--ink);letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:20px;font:600 14px Inter}
+.ok{background:#E3FAF7;color:#0A8F86}.ok::before{content:"";width:9px;height:9px;border-radius:5px;background:#12B8AA}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:24px}
+.cd{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.cd .l{font:500 14px Inter;color:var(--mut)}.cd .v{font:800 34px "Inter Display";color:var(--ink);margin-top:8px}.cd .s{font:500 13px Inter;color:#0A8F86;margin-top:6px}
+.tbl{background:#fff;border:1px solid var(--line);border-radius:14px;margin-top:22px;overflow:hidden}
+.tr{display:flex;align-items:center;height:58px;border-bottom:1px solid var(--line);padding:0 20px;font:400 16px Inter;color:var(--ink)}
+.tr.th{height:46px;background:#FAFBFC;font:600 13px Inter;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.c1{width:150px}.c2{flex:1}.c3{width:160px;text-align:right}.c4{width:200px;text-align:center}.c5{width:200px;text-align:right}
+.st{display:inline-block;padding:5px 12px;border-radius:14px;font:600 13px Inter}
+.st.pd{background:#E3FAF7;color:#0A8F86}.st.op{background:#FFF4E5;color:#B45309}.st.od{background:#FDECEC;color:#C4242B}.st.mh{background:#EEF0FF;color:#4338CA}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:10px;background:var(--or);color:#fff;font:700 16px Inter}
+.btn.sec{background:#fff;border:1px solid #d5dbe5;color:var(--ink)}
+.inp{height:46px;border:1px solid #d5dbe5;border-radius:10px;background:#fff;display:flex;align-items:center;padding:0 14px;font:400 16px Inter;color:var(--ink)}
+.lbl{font:600 13px Inter;color:var(--mut);margin:14px 0 6px}
+.caret{display:inline-block;width:2px;height:20px;background:var(--ink);margin-left:1px;vertical-align:middle}
+.paper{background:#fff;box-shadow:0 10px 40px rgba(10,27,51,.18);border-radius:4px;padding:40px 44px;font:400 12px/1.5 Inter;color:#222}
+.menu{background:#fff;border-radius:12px;box-shadow:0 20px 50px rgba(10,27,51,.25);border:1px solid var(--line);padding:8px;width:330px;z-index:20}
+.menu div{padding:12px 14px;border-radius:8px;font:500 15px Inter;color:var(--ink)}.menu div small{display:block;color:var(--mut);font-size:12px}
+.menu .hv{background:#E3FAF7}
+.tst{left:50%;bottom:34px;transform:translateX(-50%);background:var(--navy);color:#fff;border-radius:12px;padding:16px 22px;font:600 16px Inter;display:flex;gap:12px;align-items:center;box-shadow:0 16px 40px rgba(0,0,0,.3);z-index:30}
+.tst i{width:26px;height:26px;border-radius:13px;background:var(--teal);color:var(--navy);display:grid;place-items:center;font:900 15px Inter;font-style:normal}
+.pbar{height:8px;border-radius:5px;background:#EEF1F5;width:140px;display:inline-block;vertical-align:middle;overflow:hidden;margin-right:10px}.pbar i{display:block;height:100%;background:var(--teal)}
+.splash{inset:0;background:radial-gradient(70% 70% at 50% 45%,#14325C,#0A1B33);display:grid;place-items:center;z-index:40}
+.fold{width:150px;text-align:center;font:500 15px Inter;color:var(--ink)}
+.fold .f{width:110px;height:84px;margin:0 auto 10px;border-radius:8px;background:linear-gradient(#FFC44D,#F4A623);position:relative}
+.fold .f::before{content:"";position:absolute;left:0;top:-10px;width:46px;height:16px;border-radius:6px 6px 0 0;background:#F4B33A}
+.fi{display:flex;align-items:center;gap:14px;height:44px;font:400 15px Inter;color:var(--ink);border-bottom:1px solid #f0f2f5;padding:0 12px}
+.fi .x{width:26px;height:32px;border-radius:4px;font:800 9px Inter;color:#fff;display:grid;place-items:center}
+</style></head><body>
+
+<!-- ================= PHONE ================= -->
+<div class="scr" id="phone">
+  <div class="abs dt">Dienstag, 1. Dezember</div>
+  <div class="abs clk">22:47</div>
+  <div class="abs nt" id="n1" style="top:820px"><div class="ic" style="background:#0E3B6E">€</div><div class="tx"><div class="h">Meine Bank <i>jetzt</i></div><div class="b">Lastschrift: <b>−29,90 €</b><br>RechnungsPro Cloud · Monatsabo</div></div></div>
+  <div class="abs nt" id="n2" style="top:1100px"><div class="ic" style="background:#0E3B6E">€</div><div class="tx"><div class="h">Meine Bank <i>jetzt</i></div><div class="b">Lastschrift: <b>−19,90 €</b><br>BuchOnline Business · Monatsabo</div></div></div>
+  <div class="abs nt" id="n3" style="top:1380px"><div class="ic" style="background:#E5484D">✉</div><div class="tx"><div class="h">RechnungsPro <i>jetzt</i></div><div class="b">Wichtige Info: Ihr Tarif kostet ab 01.01. <b>34,90 €/Monat</b></div></div></div>
+  <div class="abs sl"></div>
+  <div class="abs blk" id="pblk"></div>
+</div>
+
+<!-- ================= BANK ================= -->
+<div class="scr desk" id="bank">
+  <div class="abs win bk">
+    <div class="tb">● ● ●<div class="url">🔒 banking.meine-bank.de/umsaetze?filter=wiederkehrend</div><div class="ctl">— ▢ ✕</div></div>
+    <div class="bkh"><div class="lgo">M</div>Meine Bank<nav><span>Übersicht</span><span style="opacity:1;border-bottom:3px solid #fff;padding-bottom:6px">Umsätze</span><span>Überweisung</span><span>Verträge</span></nav></div>
+    <div class="bkb">
+      <div class="bkl">
+        <div class="h1" style="font-size:28px">Umsätze · Geschäftskonto</div>
+        <div class="flt"><span>Alle</span><span class="on">Wiederkehrende Zahlungen</span><span>Lastschriften</span><span>2021 – 2026</span></div>
+        <div class="rows"><div class="abs" id="rl" style="left:0;right:0;top:0"></div></div>
+      </div>
+      <div class="bkr">
+        <div class="kp"><div class="l">Rechnungsprogramm – bisher bezahlt</div><div class="v" id="ctr">0,00 €</div><div class="bar"><i id="cbar"></i></div><div class="l" style="margin-top:10px" id="cmo">0 Monate · seit Januar 2022</div></div>
+        <div class="kp"><div class="l">Software-Abos · pro Monat</div><div class="v2">67,69 €</div></div>
+        <div class="kp"><div class="l">Software-Abos · pro Jahr</div><div class="v2">812,28 €</div></div>
+        <div class="kp"><div class="l">Nächste Abbuchung</div><div class="v2" style="color:#C4242B">01.01. · 34,90 €</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="abs toast" id="btoast"><div class="ic">!</div><div><b>Preisanpassung zum 01.01.</b><p>RechnungsPro Cloud: Ihr Tarif erhöht sich von 29,90 € auf 34,90 € pro Monat.</p></div></div>
+  <div class="task"><i></i><i></i><i></i><i></i><i></i><div class="tm">22:47<br>01.12.2026</div></div>
+  <svg class="abs cur" id="bcur" viewBox="0 0 26 38"><path d="M2 2v30l8-8 5 12 5-2-5-12h11z" fill="#fff" stroke="#000" stroke-width="2"/></svg>
+</div>
+
+<!-- ================= BILLFIX ================= -->
+<div class="scr desk" id="bf">
+  <!-- Desktop-Icon -->
+  <div class="abs" id="dicon" style="left:60px;top:60px;width:110px;text-align:center;color:#fff;font:500 15px Inter;text-shadow:0 1px 3px #000">
+    <svg width="76" height="76" viewBox="0 0 120 120" style="display:block;margin:0 auto 8px"><use href="#lg"/></svg>Billfix</div>
+  <div class="abs win app" id="app">
+    <div class="tb"><svg width="20" height="20" viewBox="0 0 120 120"><use href="#lg"/></svg>Billfix 2026 · Rechnungsprogramm<div class="ctl">— ▢ ✕</div></div>
+    <div class="ab">
+      <div class="sb" style="position:relative">
+        <div class="lg"><svg width="34" height="34" viewBox="0 0 120 120"><use href="#lg"/></svg><div>Bill<span>fix</span></div></div>
+        <div class="it" id="m0"><i></i>Übersicht</div><div class="it" id="m1"><i></i>Rechnungen</div><div class="it"><i></i>Angebote</div>
+        <div class="it" id="m2"><i></i>Mahnwesen</div><div class="it" id="m3"><i></i>Kundenkartei</div><div class="it" id="m4"><i></i>Artikelstamm</div><div class="it" id="m5"><i></i>Steuerbüro-Export</div>
+        <div class="lic"><b>Lizenz: Einmalkauf</b>Unbegrenzt gültig<br>Nächste Zahlung: keine</div>
+      </div>
+      <div class="mn">
+        <!-- Übersicht -->
+        <div class="pg" id="p0">
+          <div style="display:flex;align-items:center;gap:16px"><div class="h1">Guten Morgen, Thomas</div><span class="pill ok" style="margin-left:auto">Offline · alle Daten lokal auf diesem PC</span></div>
+          <div class="cards">
+            <div class="cd"><div class="l">Umsatz Dezember</div><div class="v">12.480 €</div><div class="s">▲ 14 % zum Vormonat</div></div>
+            <div class="cd"><div class="l">Offene Rechnungen</div><div class="v">3</div><div class="s" style="color:#B45309">2.140 € ausstehend</div></div>
+            <div class="cd"><div class="l">Cloud-Konto</div><div class="v">—</div><div class="s">nicht nötig</div></div>
+            <div class="cd"><div class="l">Monatliche Kosten</div><div class="v" style="color:#0A8F86">0,00 €</div><div class="s">Einmalkauf · 149 €</div></div>
+          </div>
+          <div class="tbl"><div class="tr th"><div class="c1">Nr.</div><div class="c2">Kunde</div><div class="c3">Betrag</div><div class="c4">Status</div><div class="c5">Fällig</div></div>
+            <div class="tr"><div class="c1">RE-2026-0141</div><div class="c2">Malerbetrieb Kraus</div><div class="c3">1.230,00 €</div><div class="c4"><span class="st pd">bezahlt</span></div><div class="c5">28.11.2026</div></div>
+            <div class="tr"><div class="c1">RE-2026-0140</div><div class="c2">Praxis Dr. Albers</div><div class="c3">640,00 €</div><div class="c4"><span class="st op">offen</span></div><div class="c5">10.12.2026</div></div>
+            <div class="tr"><div class="c1">RE-2026-0139</div><div class="c2">Café Morgenrot</div><div class="c3">750,00 €</div><div class="c4"><span class="st op">Teilzahlung</span></div><div class="c5">05.12.2026</div></div>
+            <div class="tr"><div class="c1">RE-2026-0137</div><div class="c2">Elektro Yilmaz GmbH</div><div class="c3">2.415,00 €</div><div class="c4"><span class="st pd">bezahlt</span></div><div class="c5">20.11.2026</div></div>
+          </div>
+        </div>
+        <!-- Rechnung -->
+        <div class="pg" id="p1">
+          <div style="display:flex;align-items:center;gap:14px"><div class="h1">Neue Rechnung · RE-2026-0142</div><div style="margin-left:auto;position:relative"><span class="btn" id="exb">E-Rechnung exportieren ▾</span>
+            <div class="abs menu" id="exm" style="right:0;top:56px"><div id="mz">ZUGFeRD 2.3<small>PDF mit eingebetteten XML-Daten</small></div><div id="mx">XRechnung 3.0<small>für öffentliche Auftraggeber</small></div><div>PDF drucken<small>mit Bezahl-QR-Code</small></div></div></div></div>
+          <div style="display:flex;gap:30px;margin-top:20px">
+            <div style="width:640px">
+              <div class="lbl">Kunde</div><div class="inp" id="ik"></div>
+              <div class="lbl">Positionen</div>
+              <div class="tbl" style="margin-top:0"><div class="tr th"><div class="c2">Bezeichnung</div><div style="width:70px;text-align:right">Menge</div><div class="c3">Betrag</div></div>
+                <div class="tr" id="po1"><div class="c2" id="po1t"></div><div style="width:70px;text-align:right">8 Std</div><div class="c3">520,00 €</div></div>
+                <div class="tr" id="po2"><div class="c2" id="po2t"></div><div style="width:70px;text-align:right">1</div><div class="c3">389,00 €</div></div>
+                <div class="tr" id="po3"><div class="c2" id="po3t"></div><div style="width:70px;text-align:right">1</div><div class="c3">45,00 €</div></div>
+              </div>
+              <div style="display:flex;justify-content:flex-end;margin-top:16px;font:500 16px Inter;color:var(--mut);gap:40px"><span>Netto <b style="color:var(--ink)" id="net">0,00 €</b></span><span>19 % MwSt. <b style="color:var(--ink)" id="tax">0,00 €</b></span></div>
+              <div style="display:flex;justify-content:flex-end;margin-top:8px;font:800 30px 'Inter Display';color:var(--ink)">Gesamt&nbsp;<span id="tot" style="color:var(--navy)">0,00 €</span></div>
+            </div>
+            <div class="paper" style="width:520px;height:700px;position:relative">
+              <div style="display:flex;justify-content:space-between"><div><b style="font:800 18px Inter">Tischlerei Brandt</b><br>Werkstraße 12 · 49074 Osnabrück</div><svg width="40" height="40" viewBox="0 0 120 120"><use href="#lg"/></svg></div>
+              <div style="margin-top:30px" id="pk">&nbsp;</div>
+              <div style="font:800 20px Inter;margin-top:26px">Rechnung RE-2026-0142</div><div style="color:#777">Datum 02.12.2026 · zahlbar bis 16.12.2026</div>
+              <div style="margin-top:18px;border-top:1px solid #ddd">
+                <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eee" id="pp1"><span>Montage Küchenfront</span><span>520,00 €</span></div>
+                <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eee" id="pp2"><span>Arbeitsplatte Eiche massiv</span><span>389,00 €</span></div>
+                <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eee" id="pp3"><span>Anfahrt</span><span>45,00 €</span></div>
+              </div>
+              <div style="text-align:right;font:800 16px Inter;margin-top:12px">Gesamt <span id="ptot">0,00 €</span></div>
+              <div class="abs" id="qr" style="left:44px;bottom:40px;display:flex;gap:16px;align-items:center"><svg id="qrs" width="120" height="120"></svg><div style="font:600 13px/1.4 Inter;color:#333">Jetzt bezahlen<br><span style="font-weight:400;color:#777">QR-Code mit der<br>Banking-App scannen</span></div></div>
+            </div>
+          </div>
+          <div class="abs tst" id="t1"><i>✓</i>XRechnung erstellt · RE-2026-0142.xml gespeichert unter Dokumente\Billfix</div>
+        </div>
+        <!-- Mahnwesen -->
+        <div class="pg" id="p2">
+          <div style="display:flex;align-items:center"><div class="h1">Mahnwesen & offene Posten</div><span class="pill ok" style="margin-left:auto">Automatische Erinnerung aktiv</span></div>
+          <div class="tbl"><div class="tr th"><div class="c1">Nr.</div><div class="c2">Kunde</div><div class="c3">Betrag</div><div style="width:330px;text-align:center">Zahlungsstand</div><div class="c5">Aktion</div></div>
+            <div class="tr" id="mr1" style="height:74px"><div class="c1">RE-2026-0128</div><div class="c2">Gartenbau Lindner<br><small style="color:#C4242B;font-size:13px">14 Tage überfällig</small></div><div class="c3">980,00 €</div><div style="width:330px;text-align:center"><span class="st od" id="ms1">überfällig</span></div><div class="c5"><span class="btn" id="mb1" style="padding:9px 14px;font-size:14px">Mahnung erstellen</span></div></div>
+            <div class="tr" style="height:74px"><div class="c1">RE-2026-0139</div><div class="c2">Café Morgenrot<br><small style="color:var(--mut);font-size:13px">Ratenzahlung vereinbart</small></div><div class="c3">750,00 €</div><div style="width:330px;text-align:center"><span class="pbar"><i id="pb"></i></span><b id="pbt" style="font:600 14px Inter">0 € von 750 €</b></div><div class="c5"><span class="btn sec" style="padding:9px 14px;font-size:14px">Zahlung buchen</span></div></div>
+            <div class="tr" style="height:74px"><div class="c1">RE-2026-0140</div><div class="c2">Praxis Dr. Albers<br><small style="color:var(--mut);font-size:13px">fällig in 8 Tagen</small></div><div class="c3">640,00 €</div><div style="width:330px;text-align:center"><span class="st op">offen</span></div><div class="c5"><span class="btn sec" style="padding:9px 14px;font-size:14px">Erinnern</span></div></div>
+            <div class="tr" style="height:74px"><div class="c1">RE-2026-0117</div><div class="c2">Autohaus Pohl<br><small style="color:var(--mut);font-size:13px">2. Mahnung am 18.11.</small></div><div class="c3">1.310,00 €</div><div style="width:330px;text-align:center"><span class="st pd">bezahlt</span></div><div class="c5"><span class="btn sec" style="padding:9px 14px;font-size:14px">Details</span></div></div>
+          </div>
+          <div class="abs tst" id="t2"><i>✓</i>1. Mahnung für RE-2026-0128 erstellt</div>
+          <div class="abs tst" id="t3"><i>✓</i>Teilzahlung 450,00 € verbucht · Restbetrag 300,00 €</div>
+        </div>
+        <!-- Kunden & Artikel -->
+        <div class="pg" id="p3">
+          <div style="display:flex;gap:26px">
+            <div style="flex:1.2"><div class="h1">Kundenkartei</div><div class="inp" style="margin-top:18px" id="ks">🔍&nbsp;&nbsp;<span id="kst"></span></div>
+              <div class="tbl" id="kl" style="margin-top:14px"></div></div>
+            <div style="flex:1"><div class="h1">Artikelstamm</div><div class="inp" style="margin-top:18px;color:var(--mut)">🔍&nbsp;&nbsp;Artikel suchen …</div>
+              <div class="tbl" style="margin-top:14px" id="al"></div></div>
+          </div>
+        </div>
+        <!-- Steuerbüro -->
+        <div class="pg" id="p4">
+          <div style="display:flex;align-items:center"><div class="h1">Steuerbüro-Export</div></div>
+          <div class="cd" style="margin-top:20px;display:flex;align-items:center;gap:30px"><div><div class="l">Zeitraum</div><div style="font:700 22px Inter;margin-top:6px">Januar – Dezember 2026</div></div><div><div class="l">Inhalt</div><div style="font:500 16px Inter;margin-top:6px">142 Rechnungen · 9 Mahnungen · XRechnung/ZUGFeRD · Belege</div></div><span class="btn" id="sbb" style="margin-left:auto">Ordner erstellen</span></div>
+          <div class="cd" style="margin-top:18px"><div class="l">Fortschritt</div><div class="bar" style="height:14px"><i id="sbar" style="background:var(--teal)"></i></div></div>
+          <div class="abs win" id="exw" style="left:120px;top:250px;width:1100px;height:580px;z-index:25">
+            <div class="tb">📁 Dokumente › Billfix › <b>Steuerbüro_2026</b><div class="ctl">— ▢ ✕</div></div>
+            <div style="display:flex;gap:30px;padding:30px 34px" id="fl"></div>
+            <div style="padding:0 34px" id="fz"></div>
+          </div>
+          <div class="abs tst" id="t4"><i>✓</i>Fertig! Ordner „Steuerbüro_2026“ kann ans Steuerbüro.</div>
+        </div>
+        <div class="abs splash" id="spl"><div style="text-align:center"><svg id="splg" width="170" height="170" viewBox="0 0 120 120"><use href="#lg"/></svg><div style="font:900 64px 'Inter Display';color:#fff;margin-top:20px;letter-spacing:-.03em">Bill<span style="color:var(--or)">fix</span></div><div style="font:500 17px Inter;color:#9fb1cc;margin-top:10px">Lizenz aktiviert · Einmalkauf · keine Cloud</div><div class="bar" style="width:300px;margin:26px auto 0;background:rgba(255,255,255,.12)"><i id="splb" style="background:var(--teal)"></i></div></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="task"><i></i><i></i><svg width="36" height="36" viewBox="0 0 120 120"><use href="#lg"/></svg><i></i><div class="tm">08:12<br>02.12.2026</div></div>
+  <svg class="abs cur" id="fcur" viewBox="0 0 26 38"><path d="M2 2v30l8-8 5 12 5-2-5-12h11z" fill="#fff" stroke="#000" stroke-width="2"/></svg>
+</div>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1DE2D2"/><stop offset="1" stop-color="#0B5FA5"/></linearGradient>
+  <g id="lg"><rect width="120" height="120" rx="30" fill="url(#lg1)"/>
+    <path d="M34 24h38l16 16v56a6 6 0 0 1-6 6H34a6 6 0 0 1-6-6V30a6 6 0 0 1 6-6z" fill="#fff"/><path d="M72 24v12a4 4 0 0 0 4 4h12" fill="#CFE9F5"/>
+    <rect x="38" y="48" width="30" height="5" rx="2.5" fill="#0A1B33"/><rect x="38" y="60" width="40" height="5" rx="2.5" fill="#9DB0CC"/><rect x="38" y="72" width="24" height="5" rx="2.5" fill="#9DB0CC"/>
+    <circle cx="86" cy="88" r="20" fill="#FF8A1E" stroke="#fff" stroke-width="4"/><path d="M77 88l6 6 12-12" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
+</defs></svg>
+
+<script>
+const $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const P=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const lerp=(a,b,k)=>a+(b-a)*k;
+const eur=v=>v.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+function show(id,on){$(id).style.display=on?'block':'none'}
+function op(id,o,y=0,s=1){const e=$(id);e.style.opacity=o;e.style.transform=`translateY(${y}px) scale(${s})`;e.style.visibility=o<=0.001?'hidden':'visible'}
+function typ(id,str,k){$(id).innerHTML=str.slice(0,Math.round(str.length*cl(k)))+(k>0&&k<1?'<span class="caret"></span>':'')}
+// Cursor path: list of [t,x,y], clicks list
+function curAt(path,t){if(t<=path[0][0])return path[0].slice(1);for(let i=1;i<path.length;i++){if(t<=path[i][0]){const k=eio(P(t,path[i-1][0],path[i][0]));return[lerp(path[i-1][1],path[i][1],k),lerp(path[i-1][2],path[i][2],k)]}}return path[path.length-1].slice(1)}
+function setCur(id,path,t,clicks){const[x,y]=curAt(path,t);let s=1;for(const c of clicks){const d=t-c;if(d>=0&&d<.18)s=1-.18*Math.sin(d/.18*Math.PI)}const e=$(id);e.style.left=x+'px';e.style.top=y+'px';e.style.transform=`scale(${s})`;e.style.transformOrigin='0 0'}
+
+// ---------- PHONE ----------
+function phone(t){
+  op('pblk',1-cl(P(t,.12,.3)));
+  const a=P(t,.25,.6),b=P(t,1.35,1.7),c=P(t,2.3,2.65);
+  // neue Mitteilungen schieben sich oben rein
+  const sh=v=>v*280;
+  $('n1').style.top=(820+sh(b)+sh(c))+'px';op('n1',a,lerp(-60,0,eo(a)),lerp(.92,1,eo(a)));
+  $('n2').style.top=(820+sh(c))+'px';op('n2',b,lerp(-60,0,eo(b)),lerp(.92,1,eo(b)));
+  $('n3').style.top='820px';op('n3',c,lerp(-60,0,eo(c)),lerp(.92,1,eo(c)));
+}
+// ---------- BANK ----------
+const subs=[['RechnungsPro Cloud','Monatsabo · Rechnungsprogramm',29.90,'#E5484D','R'],['BuchOnline Business','Monatsabo · Buchhaltung',19.90,'#7C3AED','B'],['CloudDrive Business','Speicher 2 TB',9.99,'#2563EB','C'],['E-Rechnung Add-on','Zusatzmodul RechnungsPro',7.90,'#E5484D','E']];
+(function(){let h='';const mon=['12','11','10','09','08','07','06','05','04','03','02','01'];let i=0;
+ for(let y=2026;y>=2022;y--)for(const m of mon){for(let s=0;s<4;s++){const S=subs[s];h+=`<div class="row${s==0||s==3?' hl':''}"><div class="d">01.${m}.${y}</div><div class="ic2" style="background:${S[3]}">${S[4]}</div><div class="n">${S[0]}<small>SEPA-Lastschrift · ${S[1]}</small></div><div class="a">−${eur(S[2])}</div></div>`;}}
+ $('rl').innerHTML=h})();
+function bank(t){
+  const k=eio(P(t,.3,6.0));
+  $('rl').style.top=(-k*240*66*0.62)+'px';
+  const mo=Math.round(Math.pow(k,1.15)*60);$('ctr').textContent=eur(mo*29.9);
+  $('cbar').style.width=(k*100)+'%';$('cmo').textContent=Math.round(Math.pow(k,1.15)*60)+' Monate · seit Januar 2022';
+  const tk=P(t,2.6,2.95);op('btoast',tk,lerp(-30,0,eo(tk)));
+  setCur('bcur',[[0,1250,640],[2,1270,700],[4,1500,500],[6,1520,520]],t,[]);
+}
+// ---------- BILLFIX ----------
+const kunden=[['Holzmann GmbH, Schreinerei','Osnabrück','18 Rechnungen'],['Malerbetrieb Kraus','Münster','11 Rechnungen'],['Café Morgenrot','Bielefeld','7 Rechnungen'],['Praxis Dr. Albers','Osnabrück','5 Rechnungen'],['Holzbau Meyer & Söhne','Vechta','9 Rechnungen'],['Elektro Yilmaz GmbH','Lingen','14 Rechnungen'],['Gartenbau Lindner','Melle','6 Rechnungen'],['Autohaus Pohl','Bramsche','12 Rechnungen'],['Holzhandel Nord','Bremen','3 Rechnungen']];
+const artikel=[['Montage (Std.)','65,00 €'],['Arbeitsplatte Eiche massiv','389,00 €'],['Anfahrt pauschal','45,00 €'],['Einbauschrank nach Maß','1.240,00 €'],['Schubkastenführung Soft-Close','38,50 €'],['Lackierung (m²)','29,00 €'],['Aufmaß vor Ort','60,00 €']];
+$('al').innerHTML='<div class="tr th"><div class="c2">Artikel</div><div class="c3">Preis</div></div>'+artikel.map(a=>`<div class="tr"><div class="c2">${a[0]}</div><div class="c3">${a[1]}</div></div>`).join('');
+// QR
+(function(){let r='';let s=7;const rnd=()=>{s=(s*16807)%2147483647;return s/2147483647};const n=25,c=120/n;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const f=(x<7&&y<7)||(x>=n-7&&y<7)||(x<7&&y>=n-7);let on;
+  if(f){const lx=x>=n-7?x-(n-7):x,ly=y>=n-7?y-(n-7):y;on=(lx==0||lx==6||ly==0||ly==6)||(lx>=2&&lx<=4&&ly>=2&&ly<=4)}else on=rnd()>.52;
+  if(on)r+=`<rect x="${(x*c).toFixed(2)}" y="${(y*c).toFixed(2)}" width="${c+.3}" height="${c+.3}" fill="#0A1B33"/>`}
+ $('qrs').innerHTML=r})();
+const folders=['Rechnungen','Mahnungen','E-Rechnungen (XML)','Belege','Kundenliste'];
+$('fl').innerHTML=folders.map((f,i)=>`<div class="fold" id="fo${i}"><div class="f"></div>${f}</div>`).join('');
+const files=[['PDF','#E5484D','Rechnungen_2026_komplett.pdf','2,4 MB'],['XML','#0FB5B0','XRechnung_RE-2026-0001_bis_0142.zip','880 KB'],['CSV','#16A34A','Umsatzliste_2026.csv','46 KB']];
+$('fz').innerHTML=files.map((f,i)=>`<div class="fi" id="fz${i}"><div class="x" style="background:${f[1]}">${f[0]}</div><div style="flex:1">${f[2]}</div><div style="color:var(--mut)">${f[3]}</div></div>`).join('');
+const PG=['p0','p1','p2','p3','p4'];
+function page(n){PG.forEach((p,i)=>$(p).style.display=i==n?'block':'none');[0,1,2,3,5].forEach((m,i)=>$('m'+m).classList.toggle('on',i==n||(n==3&&m==4&&false)));}
+// Zeitplan BF (Sekunden)
+// 0-0.9 Desktop/Doppelklick, 0.9-2.6 Splash, 2.6-5.2 Übersicht, 5.2-10.6 Rechnung, 10.6-14.2 Mahnwesen, 14.2-17.4 Kunden/Artikel, 17.4-21 Steuerbüro
+function bf(t){
+  const ao=P(t,.75,1.05);op('app',ao,0,lerp(.94,1,eo(ao)));op('dicon',1);
+  const sp=t<2.6?1:1-P(t,2.6,2.9);op('spl',sp);$('splb').style.width=(P(t,1.1,2.4)*100)+'%';
+  $('splg').style.transform=`scale(${lerp(.8,1,eo(P(t,.9,1.6)))})`;
+  let n=t<5.2?0:t<10.6?1:t<14.2?2:t<17.4?3:4;page(n);
+  // Rechnung
+  if(n==1){const u=t-5.2;
+    typ('ik','Holzmann GmbH, Schreinerei · Osnabrück',P(u,.2,1.0));$('pk').innerHTML=u>1.0?'Holzmann GmbH, Schreinerei<br>Hafenstraße 4 · 49090 Osnabrück':'&nbsp;';
+    typ('po1t','Montage Küchenfront',P(u,1.1,1.6));typ('po2t','Arbeitsplatte Eiche massiv',P(u,1.7,2.2));typ('po3t','Anfahrt',P(u,2.3,2.5));
+    const nv=(u>1.6?520:0)+(u>2.2?389:0)+(u>2.5?45:0);$('net').textContent=eur(nv);$('tax').textContent=eur(nv*.19);$('tot').textContent=eur(nv*1.19);$('ptot').textContent=eur(nv*1.19);
+    [1,2,3].forEach((i,j)=>{op('po'+i,u>[1.05,1.65,2.25][j]?1:0);op('pp'+i,u>[1.6,2.2,2.5][j]?1:0)});
+    const q=P(u,2.6,3.0);op('qr',q,0,lerp(.85,1,eo(q)));
+    const m=P(u,3.5,3.7);op('exm',u<4.6?m:0,lerp(-8,0,m));$('mx').classList.toggle('hv',u>4.1&&u<4.6);$('mz').classList.toggle('hv',u>3.75&&u<=4.1);
+    const s=P(u,4.65,4.9);op('t1',u<5.4?s:1,0,1);$('t1').style.transform=`translateX(-50%) translateY(${lerp(30,0,eo(s))}px)`;}
+  if(n==2){const u=t-10.6;
+    const c=u>1.0;$('ms1').className='st '+(c?'mh':'od');$('ms1').textContent=c?'1. Mahnung':'überfällig';$('mb1').textContent=c?'✓ Erstellt':'Mahnung erstellen';$('mb1').style.background=c?'#0FB5B0':'';
+    const s=P(u,1.05,1.3);op('t2',u<2.0?s:1-P(u,2.0,2.2));$('t2').style.transform=`translateX(-50%) translateY(${lerp(30,0,eo(s))}px)`;
+    const p=eo(P(u,2.0,2.8));$('pb').style.width=(p*60)+'%';$('pbt').textContent=Math.round(p*450)+' € von 750 €';
+    const s3=P(u,2.85,3.1);op('t3',s3);$('t3').style.transform=`translateX(-50%) translateY(${lerp(30,0,eo(s3))}px)`;}
+  if(n==3){const u=t-14.2;const q='Holz';const k=P(u,.5,1.2);$('kst').innerHTML=q.slice(0,Math.round(4*k))+(k<1?'<span class="caret"></span>':'');
+    const f=kunden.filter(x=>k<1?true:x[0].toLowerCase().includes('holz'));
+    $('kl').innerHTML='<div class="tr th"><div class="c2">Kunde</div><div class="c3">Ort</div><div class="c3">Historie</div></div>'+f.map((x,i)=>`<div class="tr" style="${k>=1&&i==0&&u>1.8?'background:#E3FAF7':''}"><div class="c2"><b>${x[0]}</b></div><div class="c3">${x[1]}</div><div class="c3" style="color:var(--mut)">${x[2]}</div></div>`).join('');}
+  if(n==4){const u=t-17.4;$('sbar').style.width=(eo(P(u,.6,1.5))*100)+'%';
+    const w=P(u,1.5,1.8);op('exw',w,lerp(30,0,eo(w)),lerp(.96,1,eo(w)));
+    folders.forEach((f,i)=>{const k=P(u,1.7+i*.12,1.95+i*.12);op('fo'+i,k,lerp(14,0,eo(k)))});
+    files.forEach((f,i)=>{const k=P(u,2.4+i*.15,2.65+i*.15);op('fz'+i,k,lerp(10,0,eo(k)))});
+    const s=P(u,2.9,3.15);op('t4',s);$('t4').style.transform=`translateX(-50%) translateY(${lerp(30,0,eo(s))}px)`;}
+  // Cursor
+  setCur('fcur',[[0,700,500],[.45,110,105],[1.0,110,105],[2.6,900,600],[4.6,1000,520],[5.2,800,250],[8.4,1500,100],[8.7,1660,138],[8.95,1570,212],[9.3,1575,268],[9.6,1575,268],[10.6,1500,400],[11.4,1700,290],[12.4,1450,385],[14.2,700,240],[17.0,900,400],[17.9,1640,240],[21,1500,500]],t,[.55,.75,8.72,9.55,11.55,17.95]);
+}
+let MODE='bf';
+window.setup=m=>{MODE=m;['phone','bank','bf'].forEach(x=>show(x,x==m));document.body.style.width=(m=='phone'?1080:1920)+'px';document.body.style.height=(m=='phone'?2340:1080)+'px'};
+window.seek=t=>{({phone,bank,bf})[MODE](t)};
+setup(new URLSearchParams(location.search).get('m')||'bf');seek(+(new URLSearchParams(location.search).get('t')||0));
+</script></body></html>

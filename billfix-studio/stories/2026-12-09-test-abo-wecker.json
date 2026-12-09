@@ -1,0 +1,27 @@
+{
+ "id": "2026-12-09-test-abo-wecker",
+ "slot": "Test",
+ "title": "Der Abo-Wecker",
+ "logline": "07:12 Uhr, der Sperrbildschirm voller Abo-Abbuchungen – bis Billfix den Spuk beendet.",
+ "hook_formula": "Alltags-Moment mit Uhrzeit",
+ "voice": "pavoque",
+ "palette": "night",
+ "music": {"style": "house", "bpm": 112, "root": 57, "seed": 4},
+ "scenes": [
+  {"type": "notifs", "vo": "Sieben Uhr zwölf. Und dein Rechnungsprogramm will *schon wieder* Geld.", "props": {"time": "07:12", "date": "Montag, 2. März", "items": [
+    {"app": "Bank", "title": "Lastschrift", "body": "Rechnungs-Abo  −19,90 €", "bad": true},
+    {"app": "Rechnungs-Abo", "title": "Ihr Tarif wurde verlängert", "body": "Nächste Zahlung: 2. April", "bad": true},
+    {"app": "Rechnungs-Abo", "title": "Neue Preise ab Mai", "body": "Bitte prüfen Sie Ihr Abo.", "bad": true}]}},
+  {"type": "calendar", "tr": "whip", "vo": "Jeden Monat. Jahr für Jahr.", "props": {"title": "*12×* im Jahr", "amount": "−19,90 €"}},
+  {"type": "compare", "tr": "zoom", "vo": "Nach fünf Jahren sind das fast *zwölfhundert Euro*. Nur für Rechnungen.", "props": {"monthly": 19.9, "years": 5, "aboLabel": "Rechnungs-Abo"}},
+  {"type": "kinetic", "tr": "whip", "vo": "Es geht auch anders.", "props": {"lines": ["Es geht", "*auch anders.*"], "size": 130, "top": 420}},
+  {"type": "brand", "tr": "flash", "vo": "Billfix. Das Rechnungsprogramm, das du *einmal* kaufst."},
+  {"type": "ui", "tr": "slide", "vo": "Rechnung schreiben, mit *Bezahl-QR-Code*.", "props": {"seg": "qr", "label": "Bezahl-QR-Code"}},
+  {"type": "ui", "tr": "whip", "vo": "E-Rechnung mit *ZUGFeRD* und *XRechnung*. Ein Klick.", "props": {"seg": "zugferd", "label": "ZUGFeRD & XRechnung"}},
+  {"type": "checklist", "tr": "slide", "vo": "Mahnungen, Teilzahlungen, Kunden, Artikel. Und der fertige Ordner fürs *Steuerbüro*.", "props": {"items": ["Mahnwesen & Teilzahlungen", "Kundenkartei", "Artikelstamm", "Ordner fürs *Steuerbüro*"]}},
+  {"type": "split", "tr": "zoom", "vo": "Keine Cloud. Kein Konto. Alles *lokal* auf deinem PC.", "props": {"top": {"label": "ABO-SOFTWARE", "text": "Cloud, Konto, *jeden Monat* zahlen"}, "bottom": {"label": "BILLFIX", "text": "*100 % lokal.* Kein Konto. Kein Abo."}}},
+  {"type": "price", "tr": "flash", "vo": "Einmal *149 €*. Fertig."},
+  {"type": "stamp", "vo": "Kein Abo. Keine monatlichen Kosten.", "props": {"text": "KEIN ABO", "sub": "Keine monatlichen Kosten."}},
+  {"type": "endcard", "tr": "blur", "vo": "Billfix. Einfach Rechnungen schreiben.", "min": 3.2}
+ ]
+}

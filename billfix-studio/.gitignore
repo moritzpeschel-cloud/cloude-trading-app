@@ -1,0 +1,4 @@
+out/
+remotion/node_modules
+remotion/public/run/
+__pycache__/
