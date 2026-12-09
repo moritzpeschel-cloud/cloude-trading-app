@@ -85,6 +85,34 @@ und im Ton. Werkzeug: `python3 .claude/skills/ig-reel/hookscore.py --hook "…"`
 
 ---
 
+## 2b. Viral-Regeln (Recherche 2026-12-09 – gelten für JEDES Video)
+
+Was Reichweite bringt (Instagram: Watch-Time, Sends/DMs pro Reichweite, Likes pro Reichweite;
+TikTok: 3-Sekunden-Halterate und Komplettansicht-Rate):
+
+1. **Hook in Sekunde 0–2 als konkrete Zahl oder Ergebnis** – nicht „Kennst du das?“, sondern
+   „1.194 € für ein Rechnungsprogramm?“ / „750 € offen seit 6 Wochen?“. Hook-Text steht ab Frame 0
+   groß im Bild UND wird gesprochen. Kein Logo, keine Begrüßung am Anfang.
+2. **Kurz halten für hohe Komplettansicht**: Ziel **30–36 s** (Untergrenze 30 s bleibt).
+   Sprechtext 70–85 Wörter. Jede Szene ≤ 4 s, alle 2–3 s ein Bildwechsel.
+3. **Spannungsbogen offen halten**: Die Auflösung (Billfix/Preis) erst nach ~60 % der Laufzeit;
+   davor Problem → Eskalation → Wendepunkt. In Szene 2 ein Versprechen („Gleich siehst du, wie …“).
+4. **Loop**: Der letzte gesprochene Satz greift das Hook-Wort wieder auf, damit das Video
+   nahtlos neu startet (Wiederholungen zählen als Watch-Time).
+5. **Teilbar machen (Sends)**: Ein konkreter, nachvollziehbarer Schmerz einer Berufsgruppe,
+   die Zuschauer kennen. Caption-CTA immer zum Teilen: „Schick das an <konkrete Person>,
+   die …“ – nicht „Link in Bio“. Pro Video nur EINE Aufforderung.
+6. **Kommentare anstoßen**: In der Caption eine einfache Frage mit Antwortoptionen
+   („Was zahlst du im Monat für dein Rechnungsprogramm? 0 / 10 / 20+ €“).
+7. **Suchbarkeit**: Erste Caption-Zeile = Hook + Suchbegriff (z. B. „Rechnungsprogramm ohne Abo“,
+   „E-Rechnung“, „Mahnung schreiben“). Instagram 3–5 Hashtags, TikTok 4–6 – nischig statt #fyp.
+8. **Original & stumm verständlich**: eigene Inhalte, eingebrannte Untertitel (immer), keine
+   Fremd-Audios mit Rechten Dritter.
+9. **Regelmäßig** zu festen Zeiten posten (8:27 / 13:27 / 19:27) – das ist bereits eingerichtet.
+10. **Lernen**: Die Posting-Session liest nach 24 h die Insights (Reichweite, Watch-Time,
+    Shares) und notiert in `history.jsonl` unter `stats`; Formate mit hohen Sends öfter variieren,
+    schwache Hook-Typen seltener.
+
 ## 3. Ablauf eines Laufs
 
 ```bash
