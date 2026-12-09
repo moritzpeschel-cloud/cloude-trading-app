@@ -111,7 +111,15 @@ python3 -c "import piper" 2>/dev/null || pip install piper-tts
 7. **Abholseite**: `python3 tools/page.py stories/<id>.json`, dann mit dem Tool
    `publish_files` veröffentlichen: `index.html` und `video.mp4` aus `out/page/<id>/`,
    Titel `"<Slot>: <Titel> – Billfix"`, icon `video`. Die URL merken.
-8. **Posten**: nur wenn `POSTING.json` `"enabled": true` hat (siehe Abschnitt 5).
+8. **Öffentlich ablegen** (Pflicht, damit gepostet werden kann):
+   Tool `mcp__claude-code-remote__add_repo` mit `owner: "moritzpeschel-cloud", repo: "billfix-videos", access: "push"`,
+   dann `git clone --depth 1 https://github.com/moritzpeschel-cloud/billfix-videos /home/user/billfix-videos`
+   (falls schon da: `git -C /home/user/billfix-videos pull -q`),
+   `cp out/<id>.mp4 /home/user/billfix-videos/videos/<id>.mp4`, commit „Video: <Titel>“,
+   `git -C /home/user/billfix-videos -c push.negotiate=true push origin main`.
+   Öffentliche URL: `https://moritzpeschel-cloud.github.io/billfix-videos/videos/<id>.mp4`
+   → als `"url"` in den Verlauf. Gepostet wird **nicht** von dir, sondern ca. 45 min später
+   von der Posting-Session (sie hat den Windsor-Zugang). Lass `"posted": {}` leer.
 9. **Verlauf**: eine Zeile an `stories/history.jsonl` anhängen:
    `{"id","date","slot","title","format","hook_type","hook","protagonist","first_scene","scenes":[types],"palette","music","voice","features":[...],"url","posted":{}}`
    Dann `git add stories && git commit -m "Billfix-Video: <Titel>"`.
@@ -188,6 +196,13 @@ mindestens einmal in Ton oder Bild.
   Funktionen, eine einzige Handlungsaufforderung, 3–5 Hashtags.
 - **YouTube Shorts**: Titel ≤ 70 Zeichen mit Suchbegriff + `#shorts`, Beschreibung 2–3 Sätze.
 - Hashtags variieren, nie dieselbe Liste zweimal hintereinander.
+
+**Automatisches Posten (vom Inhaber freigegeben am 2026-12-09, nur auf Instagram `spx_solution_`
+und TikTok `spx_solutions_`):** Die Posting-Session postet 08:30, 13:30 und 19:30 jedes Video im Verlauf,
+dessen `posted` leer ist und dessen `url` auf github.io zeigt: Instagram `create_video_post` mit
+`captions.instagram`; TikTok `create_video_post` mit `captions.tiktok` (TikTok lehnt nicht verifizierte
+Domains ab → dann Video-Link + TikTok-Caption per Push an den Inhaber zum manuellen Posten).
+Die Texte müssen deshalb vollständig in der Story-Datei unter `captions` stehen.
 
 `POSTING.json` steuert das automatische Posten über den Windsor.ai-Connector:
 `{"enabled": false, "public_base": "", "instagram": "", "tiktok": "", "youtube": ""}`.
