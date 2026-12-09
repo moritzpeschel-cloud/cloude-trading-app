@@ -67,6 +67,7 @@ Die drei Videos eines Tages müssen sich in **Format, Tonalität und Musik** kla
 18. **Die Zahl des Tages** – eine einzige große Zahl als Hook (counter)
 19. **Fehler-Liste** – „5 Fehler beim Rechnungen schreiben“ (checklist bad → good)
 20. **Datenschutz-Krimi** – „Wo liegen deine Kundendaten gerade?“ → lokal (kinetic + split)
+21. **Morgen-Workout** – Coach zählt 3, 2, 1 runter, jede Funktion ist eine „Übung“ (counter + ui mit Übungs-Label)
 … weitere: Wetterbericht-Parodie, Börsenkurs-Parodie, Nachrichten-Eilmeldung, Rezept („Man nehme …“),
 Bewerbungsgespräch mit der Software, Horoskop, Fitness-Challenge, Zeitreise 2031 usw.
 
@@ -113,8 +114,14 @@ python3 -c "import piper" 2>/dev/null || pip install piper-tts
 8. **Posten**: nur wenn `POSTING.json` `"enabled": true` hat (siehe Abschnitt 5).
 9. **Verlauf**: eine Zeile an `stories/history.jsonl` anhängen:
    `{"id","date","slot","title","format","hook_type","hook","protagonist","first_scene","scenes":[types],"palette","music","voice","features":[...],"url","posted":{}}`
-   Dann `git add stories && git commit -m "Billfix-Video: <Titel>" && git push origin HEAD:claude/mp-trading-dashboard-redesign-ui981o`
-   (bei Konflikt: `git pull --rebase` und erneut pushen).
+   Dann `git add stories && git commit -m "Billfix-Video: <Titel>"`.
+   **Vor dem Push** Schreibzugriff holen: Tool `mcp__claude-code-remote__add_repo` mit
+   `owner: "moritzpeschel-cloud", repo: "cloude-trading-app", access: "push"` aufrufen
+   (ohne das antwortet GitHub mit 403). Danach
+   `git push origin HEAD:claude/mp-trading-dashboard-redesign-ui981o`
+   (bei Konflikt: `git pull --rebase` und erneut pushen). Scheitert der Push trotzdem,
+   die komplette history-Zeile in die Abschlussnachricht schreiben (Abschnitt „Verlauf fehlt“),
+   damit sie nachgetragen werden kann. Ohne Verlauf drohen Wiederholungen!
 10. **Benachrichtigen**: `PushNotification` (falls verfügbar) mit
    `"<Morgen|Mittag|Abend>video: <Titel> – <1 Satz> – <URL>"` (max. 200 Zeichen).
    Die **letzte Antwort** des Laufs ist genau diese Zusammenfassung plus Link – sie wird

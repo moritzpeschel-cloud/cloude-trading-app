@@ -29,7 +29,7 @@ const Transition: React.FC<{ tr?: string; children: React.ReactNode }> = ({ tr =
   return <AbsoluteFill style={style}>{children}</AbsoluteFill>;
 };
 
-const Caption: React.FC<{ text: string; n: number }> = ({ text, n }) => {
+const Caption: React.FC<{ text: string; n: number; top?: number }> = ({ text, n, top = 1250 }) => {
   const f = useCurrentFrame();
   const k = interpolate(f, [0, 4], [0, 1], { ...clamp, easing: outExpo });
   const o = interpolate(f, [n - 2, n], [1, 0], clamp);
@@ -38,7 +38,7 @@ const Caption: React.FC<{ text: string; n: number }> = ({ text, n }) => {
       <div
         style={{
           position: "absolute",
-          top: 1250,
+          top,
           maxWidth: 880,
           textAlign: "center",
           font: "800 62px/1.12 BF",
@@ -83,11 +83,15 @@ export const Spot: React.FC<SpotProps> = ({ palette, scenes, caps, audio, grain 
       <AbsoluteFill style={{ pointerEvents: "none" }}>
         <Grain o={grain} />
       </AbsoluteFill>
-      {caps.map(([a, b, t], i) => (
-        <Sequence key={`c${i}`} name={`UT ${i + 1}`} from={S(a)} durationInFrames={Math.max(1, S(b) - S(a))}>
-          <Caption text={t} n={Math.max(1, S(b) - S(a))} />
-        </Sequence>
-      ))}
+      {caps.map(([a, b, t], i) => {
+        // Endkarte: Logo, Pills und CTA liegen um y 1250 → Untertitel darunter in die freie Fläche
+        const onEnd = scenes.some((s) => s.type === "endcard" && a >= s.from - 0.05);
+        return (
+          <Sequence key={`c${i}`} name={`UT ${i + 1}`} from={S(a)} durationInFrames={Math.max(1, S(b) - S(a))}>
+            <Caption text={t} n={Math.max(1, S(b) - S(a))} top={onEnd ? 1380 : 1250} />
+          </Sequence>
+        );
+      })}
       {audio && <Audio src={staticFile(audio)} />}
     </AbsoluteFill>
   );
