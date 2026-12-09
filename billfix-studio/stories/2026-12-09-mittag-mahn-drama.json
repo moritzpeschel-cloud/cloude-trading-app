@@ -1,0 +1,139 @@
+{
+ "id": "2026-12-09-mittag-mahn-drama",
+ "slot": "Mittag",
+ "title": "Das Mahn-Drama",
+ "logline": "Hochzeitsfotograf Jonas wartet seit sechs Wochen auf 750 €. Statt Excel-Chaos: Mahnung raus, Teilzahlung erlaubt, Bezahl-QR-Code – und die erste Rate kommt.",
+ "format": "Mahn-Drama",
+ "hook_type": "Hör auf, …",
+ "hook": "750 € offen seit 6 Wochen? Hör auf zu warten.",
+ "protagonist": "Hochzeitsfotograf Jonas",
+ "features": [
+  "Mahnwesen/Teilzahlungen",
+  "Bezahl-QR-Code"
+ ],
+ "voice": "thorsten",
+ "tempo": 1.06,
+ "palette": "mint",
+ "music": {
+  "style": "groove",
+  "bpm": 104,
+  "root": 50,
+  "seed": 23
+ },
+ "scenes": [
+  {
+   "type": "chat",
+   "vo": "750 Euro, seit sechs Wochen offen? *Hör auf zu warten.*",
+   "min": 3.2,
+   "props": {
+    "title": "Familie Becker",
+    "sub": "zuletzt online vor 6 Wochen",
+    "msgs": [
+     {
+      "me": true,
+      "text": "Hallo! Die Rechnung fürs Hochzeits-Shooting ist noch offen 🙂"
+     },
+     {
+      "text": "Oh, sorry! Geht das auch in Raten?"
+     }
+    ]
+   }
+  },
+  {
+   "type": "kinetic",
+   "tr": "whip",
+   "vo": "Hochzeitsfotograf Jonas kennt das. Früher hieß das: Excel, Taschenrechner, Kopfweh.",
+   "props": {
+    "lines": [
+     "Excel.",
+     "Taschen-",
+     "rechner.",
+     "*Kopfweh.*"
+    ],
+    "size": 130,
+    "top": 360
+   }
+  },
+  {
+   "type": "ui",
+   "tr": "slide",
+   "vo": "Heute: In Billfix die *Mahnung* raus und die *Teilzahlung* erfassen. Billfix zeigt, was noch offen ist.",
+   "props": {
+    "seg": "dunning",
+    "label": "Mahnung & Teilzahlung"
+   }
+  },
+  {
+   "type": "ui",
+   "tr": "zoom",
+   "vo": "Auf der Rechnung steht ein *Bezahl-QR-Code*. Scannen, zahlen, fertig.",
+   "props": {
+    "seg": "qr",
+    "label": "Bezahl-QR-Code"
+   }
+  },
+  {
+   "type": "chat",
+   "tr": "whip",
+   "vo": "Kurz darauf: Erste Rate ist da.",
+   "props": {
+    "title": "Familie Becker",
+    "sub": "online",
+    "msgs": [
+     {
+      "text": "Erste Rate ist raus! Danke fürs Entgegenkommen 👍"
+     },
+     {
+      "me": true,
+      "text": "Super, danke euch! 🙌"
+     }
+    ]
+   }
+  },
+  {
+   "type": "split",
+   "tr": "slide",
+   "vo": "Und Billfix selbst? Kein Abo. *Einmal 149 Euro.*",
+   "props": {
+    "top": {
+     "label": "ABO-SOFTWARE",
+     "text": "Jeden Monat *zahlen*"
+    },
+    "bottom": {
+     "label": "BILLFIX",
+     "text": "*Einmal* 149 €"
+    }
+   }
+  },
+  {
+   "type": "checklist",
+   "tr": "zoom",
+   "vo": "Keine Cloud, kein Konto. Alles bleibt lokal auf deinem PC.",
+   "props": {
+    "title": "Deine Daten bleiben *bei dir*",
+    "items": [
+     "Keine Cloud",
+     "Kein Konto",
+     "*100 %* lokal"
+    ]
+   }
+  },
+  {
+   "type": "endcard",
+   "tr": "blur",
+   "vo": "Mahnen ohne Drama. Mit Billfix.",
+   "min": 3.0,
+   "props": {
+    "line": "Mahnen ohne *Drama.*",
+    "pills": [
+     "149 € einmalig",
+     "Kein Abo",
+     "100 % lokal"
+    ]
+   }
+  }
+ ],
+ "captions": {
+  "tiktok": "750 € offen seit 6 Wochen? Hör auf zu warten. 😤 Mahnung raus, Teilzahlung erfassen, Bezahl-QR-Code – mit Billfix. Einmal 149 €, kein Abo, 100 % lokal.\n#selbstständig #kleinunternehmer #fotograf #mahnung #rechnungschreiben #ohneabo #billfix"
+ }
+}
