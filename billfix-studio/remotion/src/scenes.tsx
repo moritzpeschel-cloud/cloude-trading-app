@@ -209,9 +209,9 @@ export const Calendar: React.FC<P> = ({ n, months, amount = "-19,90 €", title 
           const t = 0.15 + (i / M.length) * (n / fps) * 0.7;
           const k = interpolate(f, [t * fps, t * fps + 5], [0, 1], { ...clamp, easing: Easing.bezier(0.2, 1.5, 0.4, 1) });
           return (
-            <div key={i} style={{ position: "relative", height: 170, borderRadius: 24, background: "rgba(255,255,255,0.08)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.14)", display: "grid", placeItems: "center" }}>
-              <div style={{ font: "800 44px BF", color: "rgba(255,255,255,0.9)" }}>{m}</div>
-              <div style={{ position: "absolute", inset: 10, borderRadius: 18, border: `5px solid ${RED}`, display: "grid", placeItems: "center", font: "900 38px BF", color: RED, background: "rgba(255,77,94,0.14)", opacity: k, scale: String(interpolate(k, [0, 1], [1.8, 1])), rotate: `${(i % 3) * 3 - 3}deg` }}>
+            <div key={i} style={{ position: "relative", height: 170, borderRadius: 24, background: "rgba(255,255,255,0.08)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.14)" }}>
+              <div style={{ position: "absolute", top: 16, left: 22, font: "800 34px BF", color: "rgba(255,255,255,0.9)" }}>{m}</div>
+              <div style={{ position: "absolute", left: 14, right: 14, bottom: 14, height: 70, borderRadius: 14, border: `4px solid ${RED}`, display: "grid", placeItems: "center", font: "900 32px BF", color: RED, background: "rgba(255,77,94,0.16)", opacity: k, scale: String(interpolate(k, [0, 1], [1.8, 1])), rotate: `${(i % 3) * 3 - 3}deg`, whiteSpace: "nowrap" }}>
                 {amount}
               </div>
             </div>
@@ -258,14 +258,14 @@ export const Compare: React.FC<P> = ({ n, monthly = 19.9, once = 149, years = 5,
 
 // ---------------- ui: echte Billfix-Oberfläche als schwebende Karte
 const UIREG: Record<string, { x0: [number, number]; y0: number; w: number; h: number }> = {
-  open: { x0: [560, 560], y0: 140, w: 800, h: 600 },
-  overview: { x0: [330, 700], y0: 90, w: 860, h: 600 },
-  invoice: { x0: [400, 1000], y0: 100, w: 800, h: 560 },
-  qr: { x0: [1060, 1140], y0: 60, w: 740, h: 560 },
-  zugferd: { x0: [1090, 1160], y0: 40, w: 740, h: 560 },
-  dunning: { x0: [470, 1080], y0: 100, w: 740, h: 520 },
+  open: { x0: [560, 560], y0: 200, w: 800, h: 600 },
+  overview: { x0: [330, 1000], y0: 60, w: 860, h: 560 },
+  invoice: { x0: [330, 560], y0: 80, w: 820, h: 600 },
+  qr: { x0: [950, 1010], y0: 320, w: 700, h: 600 },
+  zugferd: { x0: [1170, 1190], y0: 60, w: 720, h: 560 },
+  dunning: { x0: [360, 1100], y0: 100, w: 760, h: 560 },
   customers: { x0: [330, 980], y0: 110, w: 800, h: 560 },
-  taxoffice: { x0: [330, 900], y0: 110, w: 860, h: 600 },
+  taxoffice: { x0: [400, 760], y0: 100, w: 900, h: 700 },
 };
 export const UI: React.FC<P> = ({ n, seg, dir, frames, label, tilt = -5 }) => {
   const f = useCurrentFrame();
