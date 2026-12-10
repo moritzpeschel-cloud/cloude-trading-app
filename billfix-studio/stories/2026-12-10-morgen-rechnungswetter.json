@@ -1,0 +1,194 @@
+{
+ "id": "2026-12-10-morgen-rechnungswetter",
+ "slot": "Morgen",
+ "title": "Das Rechnungswetter",
+ "logline": "Wetterbericht-Parodie: Gärtnerin Ida checkt morgens das Rechnungswetter – Abo-Regen, Cloud-Nebel, Papier-Sturm. Dann der Wetterumschwung: Billfix, einmal 149 €, Kundenkartei lokal, ZUGFeRD und XRechnung.",
+ "format": "Wetterbericht-Parodie",
+ "hook_type": "Humor-Twist",
+ "hook": "Rechnungswetter heute: 19,90 € Abo-Regen. Jeden Monat.",
+ "protagonist": "Gärtnerin Ida",
+ "features": [
+  "ZUGFeRD/XRechnung",
+  "Kundenkartei",
+  "100 % lokal"
+ ],
+ "voice": "thorsten",
+ "tempo": 1.07,
+ "palette": "slate",
+ "music": {
+  "style": "house",
+  "bpm": 122,
+  "root": 57,
+  "seed": 41,
+  "drop_at": null
+ },
+ "scenes": [
+  {
+   "type": "weather",
+   "vo": "Rechnungswetter heute: *19,90 Euro* Abo-Regen. Jeden Monat.",
+   "min": 3.6,
+   "props": {
+    "title": "RECHNUNGSWETTER",
+    "date": "Do, 10. Dezember",
+    "main": {
+     "icon": "rain",
+     "value": "−19,90 €",
+     "label": "Abo-Regen · *jeden Monat*",
+     "bad": true
+    },
+    "items": [
+     {
+      "icon": "fog",
+      "label": "Cloud-Nebel",
+      "value": "dicht",
+      "bad": true
+     },
+     {
+      "icon": "storm",
+      "label": "Papier-Sturm",
+      "value": "Stärke 9",
+      "bad": true
+     }
+    ]
+   }
+  },
+  {
+   "type": "typewriter",
+   "tr": "whip",
+   "vo": "Gärtnerin Ida checkt morgens zuerst das Wetter. Gleich klart es auf.",
+   "props": {
+    "text": "Ida, Gärtnerin.\n6:40 Uhr.\nErst mal Wetter checken …",
+    "size": 92
+   }
+  },
+  {
+   "type": "bank",
+   "tr": "slide",
+   "vo": "Fünf Jahre Dauerregen? *1.194 Euro* fürs Rechnungsprogramm.",
+   "props": {
+    "title": "Abo-Regen · Beispiel 19,90 €/Monat",
+    "rows": [
+     {
+      "d": "2027",
+      "t": "Rechnungs-Abo",
+      "a": "-238,80 €",
+      "hl": true
+     },
+     {
+      "d": "2028",
+      "t": "Rechnungs-Abo",
+      "a": "-238,80 €",
+      "hl": true
+     },
+     {
+      "d": "2029",
+      "t": "Rechnungs-Abo",
+      "a": "-238,80 €",
+      "hl": true
+     },
+     {
+      "d": "2030",
+      "t": "Rechnungs-Abo",
+      "a": "-238,80 €",
+      "hl": true
+     },
+     {
+      "d": "2031",
+      "t": "Rechnungs-Abo",
+      "a": "-238,80 €",
+      "hl": true
+     }
+    ],
+    "total": {
+     "label": "5 Jahre",
+     "value": "-1.194,00 €"
+    }
+   }
+  },
+  {
+   "type": "split",
+   "tr": "whip",
+   "vo": "Dazu Cloud-Nebel: Wo liegen ihre Kundendaten eigentlich? Dann: *Wetterumschwung*.",
+   "props": {
+    "top": {
+     "label": "CLOUD-NEBEL",
+     "text": "Kundendaten auf *fremden Servern*?"
+    },
+    "bottom": {
+     "label": "WETTERUMSCHWUNG",
+     "text": "Alles *lokal* auf deinem PC."
+    }
+   }
+  },
+  {
+   "type": "brand",
+   "tr": "flash",
+   "vo": "Billfix. Keine Cloud, kein Benutzerkonto, *100 % lokal*.",
+   "props": {
+    "line": "Das Rechnungsprogramm zum *Einmalkauf*"
+   }
+  },
+  {
+   "type": "ui",
+   "tr": "zoom",
+   "vo": "Idas *Artikelstamm* und Kundenkartei bleiben auf ihrem PC. E-Rechnungen gehen als *ZUGFeRD* oder *XRechnung* raus.",
+   "props": {
+    "seg": "customers",
+    "label": "Artikelstamm · 100 % lokal"
+   }
+  },
+  {
+   "type": "weather",
+   "tr": "slide",
+   "vo": "Neue Vorhersage: *149 Euro*, einmal. Danach kein Abo-Regen mehr.",
+   "props": {
+    "title": "NEUE VORHERSAGE",
+    "date": "ab heute",
+    "main": {
+     "icon": "sun",
+     "value": "149 €",
+     "label": "einmal zahlen · *kein Abo*"
+    },
+    "items": [
+     {
+      "icon": "suncloud",
+      "label": "ZUGFeRD & XRechnung",
+      "value": "drin"
+     },
+     {
+      "icon": "sun",
+      "label": "Kundenkartei",
+      "value": "lokal"
+     },
+     {
+      "icon": "sun",
+      "label": "Abo-Regen",
+      "value": "0 €"
+     }
+    ]
+   }
+  },
+  {
+   "type": "endcard",
+   "tr": "blur",
+   "vo": "Ida ist längst draußen im Garten. Und wie wird *dein Rechnungswetter* heute?",
+   "min": 3.2,
+   "props": {
+    "line": "Heiter bis *abofrei*.",
+    "pills": [
+     "149 € einmalig",
+     "Kein Abo",
+     "ZUGFeRD & XRechnung"
+    ]
+   }
+  }
+ ],
+ "captions": {
+  "tiktok": "Rechnungswetter heute: 19,90 € Abo-Regen – jeden Monat? ☔ Rechnungsprogramm ohne Abo: Billfix, einmal 149 €, ZUGFeRD & XRechnung, Kundenkartei lokal auf deinem PC.\nWas zahlst du im Monat für dein Rechnungsprogramm? 0 / 10 / 20+ €\n#gärtnerin #galabau #erechnung #xrechnung #rechnungsprogramm #billfix",
+  "instagram": "Rechnungswetter heute: 19,90 € Abo-Regen – jeden Monat. ☔ Rechnungsprogramm ohne Abo gesucht?\n\nGärtnerin Ida checkt morgens zuerst das Wetter. Fünf Jahre Abo-Regen wären 1.194 € (Beispiel: 19,90 € × 12 × 5). Dann der Wetterumschwung:\n\n✅ E-Rechnung mit ZUGFeRD & XRechnung\n✅ Kundenkartei 100 % lokal auf deinem PC\n✅ Einmal 149 € – kein Abo, keine Cloud, kein Konto\n\nWas zahlst du im Monat für dein Rechnungsprogramm? 0 / 10 / 20+ €\nSchick das an die Gärtnerin oder den Landschaftsbauer, der morgens noch Rechnungen schreibt. 🌤️\n#erechnung #zugferd #gartenbau #selbstständig #billfix",
+  "youtube": {
+   "title": "Rechnungsprogramm ohne Abo: Das Rechnungswetter ☀️ #shorts",
+   "text": "Wetterbericht-Parodie: Statt 19,90 € Abo-Regen im Monat (Beispiel) einmal 149 € für Billfix. E-Rechnungen mit ZUGFeRD und XRechnung, Kundenkartei 100 % lokal auf deinem PC – ohne Cloud und ohne Benutzerkonto."
+  }
+ }
+}

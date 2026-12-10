@@ -68,6 +68,7 @@ Die drei Videos eines Tages müssen sich in **Format, Tonalität und Musik** kla
 19. **Fehler-Liste** – „5 Fehler beim Rechnungen schreiben“ (checklist bad → good)
 20. **Datenschutz-Krimi** – „Wo liegen deine Kundendaten gerade?“ → lokal (kinetic + split)
 21. **Morgen-Workout** – Coach zählt 3, 2, 1 runter, jede Funktion ist eine „Übung“ (counter + ui mit Übungs-Label)
+22. **Wetterbericht-Parodie** – „Rechnungswetter: Abo-Regen, Cloud-Nebel“ → Wetterumschwung, sonnige Vorhersage (weather)
 … weitere: Wetterbericht-Parodie, Börsenkurs-Parodie, Nachrichten-Eilmeldung, Rezept („Man nehme …“),
 Bewerbungsgespräch mit der Software, Horoskop, Fitness-Challenge, Zeitreise 2031 usw.
 
@@ -209,6 +210,8 @@ Szenentypen (`props`):
 - `receipt` {img: abo|bon, text?}
 - `brand` {line?}
 - `endcard` {line?, cta?, pills?: [..]}
+- `weather` {title?, date?, main?: {icon, value, label, bad?}, items?: [{icon, label, value, bad?}]} – Wetterbericht-Tafel;
+  icon: sun|rain|fog|storm|suncloud; Kopfzeile rot bei main.bad, sonst türkis
 - `plate` {text?} mit `bg: "plate:assets/…jpg"` (Foto/Render aus `assets/`)
 
 Jedes Video endet mit `endcard` (oder `brand` + `endcard`) und nennt **149 €** und **kein Abo**

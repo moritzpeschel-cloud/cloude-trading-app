@@ -514,6 +514,75 @@ export const PlateText: React.FC<P> = ({ n, text, top = 300, size = 88 }) => {
   );
 };
 
+// ---------------- weather: Wetterbericht-Tafel (Parodie) – Hauptkarte + Vorhersage-Zeilen
+const WxIcon: React.FC<{ kind: string; size: number; f: number }> = ({ kind, size, f }) => {
+  const sun = (cx: number, cy: number, r: number) => (
+    <g>
+      <g transform={`rotate(${f * 1.2} ${cx} ${cy})`}>
+        {Array.from({ length: 8 }).map((_, i) => (
+          <line key={i} x1={cx} y1={cy - r - 6} x2={cx} y2={cy - r - 18} stroke="#FFC53D" strokeWidth={6} strokeLinecap="round" transform={`rotate(${i * 45} ${cx} ${cy})`} />
+        ))}
+      </g>
+      <circle cx={cx} cy={cy} r={r} fill="#FFC53D" />
+    </g>
+  );
+  const cloud = (dx: number, dy: number, fill: string) => (
+    <path d={`M${22 + dx} ${70 + dy} a18 18 0 0 1 4-35 a24 24 0 0 1 45-6 a17 17 0 0 1 22 18 a12 12 0 0 1-3 23 z`} fill={fill} />
+  );
+  const drops = (col: string) =>
+    Array.from({ length: 5 }).map((_, i) => {
+      const y = ((f * 2.4 + i * 9) % 26) + 72;
+      return <line key={i} x1={26 + i * 14} y1={y} x2={22 + i * 14} y2={y + 10} stroke={col} strokeWidth={5} strokeLinecap="round" opacity={1 - (y - 72) / 30} />;
+    });
+  let body: React.ReactNode = null;
+  if (kind === "sun") body = sun(50, 50, 24);
+  else if (kind === "rain") body = <g>{cloud(0, 0, "#9fb0c6")}{drops("#5fb4ff")}</g>;
+  else if (kind === "fog") body = <g>{cloud(0, -8, "#c3cbd6")}{[74, 86, 98].map((y, i) => <line key={i} x1={14 + ((f + i * 7) % 14)} y1={y} x2={84 + ((f + i * 7) % 14) - 14} y2={y} stroke="#c3cbd6" strokeWidth={6} strokeLinecap="round" opacity={0.75} />)}</g>;
+  else if (kind === "storm") body = <g>{cloud(0, 0, "#6c7a90")}<path d="M52 70 l-12 18 h10 l-8 16 l20-22 h-10 l8-12 z" fill="#FFC53D" opacity={Math.floor(f / 4) % 3 ? 1 : 0.3} /></g>;
+  else if (kind === "suncloud") body = <g>{sun(36, 38, 18)}{cloud(10, 10, "#e6ebf2")}</g>;
+  return <svg width={size} height={size} viewBox="0 0 100 110" style={{ overflow: "visible", flex: "none" }}>{body}</svg>;
+};
+
+export const Weather: React.FC<P> = ({ n, title = "RECHNUNGSWETTER", date = "Heute", main, items = [] }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const enter = useIn(0, 10);
+  const list = items as { icon: string; label: string; value: string; bad?: boolean }[];
+  const good = main && !main.bad;
+  return (
+    <AbsoluteFill style={{ alignItems: "center" }}>
+      <div style={{ position: "absolute", top: 250, width: 940, opacity: enter, translate: `0px ${(1 - enter) * 60}px` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16, background: good ? TEAL : RED, color: good ? NAVY : "#fff", borderRadius: "22px 22px 0 0", padding: "14px 30px", font: "900 38px BF", letterSpacing: "0.12em" }}>
+          <span style={{ flex: 1 }}>{title}</span>
+          <span style={{ font: "700 28px BF", letterSpacing: "0.02em", opacity: 0.9 }}>{date}</span>
+        </div>
+        {main && (
+          <div style={{ display: "flex", alignItems: "center", gap: 30, background: "rgba(250,250,252,0.96)", padding: "26px 34px", borderRadius: list.length ? 0 : "0 0 22px 22px" }}>
+            <WxIcon kind={main.icon} size={210} f={f} />
+            <div style={{ flex: 1 }}>
+              <div style={{ font: "900 118px/1 BF", letterSpacing: "-0.04em", color: main.bad ? "#c0283a" : "#0f8a5f", fontVariantNumeric: "tabular-nums" }}>{main.value}</div>
+              <div style={{ font: "800 44px/1.15 BF", color: NAVY, marginTop: 10 }}>{rich(main.label, OR)}</div>
+            </div>
+          </div>
+        )}
+        <div style={{ background: "rgba(12,20,34,0.82)", borderRadius: "0 0 22px 22px", padding: list.length ? "8px 26px 14px" : 0 }}>
+          {list.map((it, i) => {
+            const t = spread(i, list.length, n, fps, 0.2, 0.7);
+            const k = interpolate(f, [t * fps, t * fps + 8], [0, 1], { ...clamp, easing: outExpo });
+            return (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 22, padding: "14px 6px", borderTop: i ? "1px solid rgba(255,255,255,0.12)" : "none", opacity: k, translate: `${(1 - k) * 50}px 0px` }}>
+                <WxIcon kind={it.icon} size={86} f={f} />
+                <div style={{ flex: 1, font: "700 40px/1.15 BF", color: "#fff" }}>{rich(it.label)}</div>
+                <div style={{ font: "900 44px BF", color: it.bad ? RED : TEAL, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{it.value}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 export const SCENES: Record<string, React.FC<P>> = {
   kinetic: Kinetic,
   counter: Counter,
@@ -533,4 +602,5 @@ export const SCENES: Record<string, React.FC<P>> = {
   brand: Brand,
   endcard: EndCard,
   plate: PlateText,
+  weather: Weather,
 };

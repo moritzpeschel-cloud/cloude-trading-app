@@ -190,6 +190,10 @@ def build(story_path, draft=False):
         elif ty == "ui":
             for k in range(3):
                 ev.append((a + d * (0.3 + 0.25 * k), "click", 0.5))
+        elif ty == "weather":
+            ev.append((a + 0.1, "whoosh_low", 0.5))
+            for k in range(len(p.get("items", []))):
+                ev.append((a + spread(k, len(p["items"]), d, 0.2, 0.7), "pop", 0.6))
         elif ty == "question":
             ev.append((a + 0.62 * d, "confirm", 0.8))
         for e in s.get("sfx", []):
