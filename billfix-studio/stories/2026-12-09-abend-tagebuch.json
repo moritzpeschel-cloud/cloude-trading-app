@@ -1,0 +1,154 @@
+{
+ "id": "2026-12-09-abend-tagebuch",
+ "slot": "Abend",
+ "title": "Maries Tagebuch",
+ "logline": "Freitagabend in der Werkstatt: Schreinerin Marie gesteht ihrem Tagebuch, dass sie 1.194 € für ein Rechnungs-Abo gezahlt hat – bis die Gemeinde eine XRechnung will und sie mit Billfix endlich pünktlich Feierabend macht.",
+ "format": "Tagebuch einer Schreinerin (Feierabend-Geständnis)",
+ "hook_type": "Geständnis",
+ "hook": "Mein Geständnis: 1.194 € für Rechnungen verloren. Und du?",
+ "protagonist": "Schreinerin Marie",
+ "features": [
+  "ZUGFeRD/XRechnung",
+  "Steuerbüro-Ordner",
+  "100 % lokal"
+ ],
+ "voice": "karlsson",
+ "tempo": 1.0,
+ "palette": "slate",
+ "music": {
+  "style": "cinematic",
+  "bpm": 90,
+  "root": 55,
+  "seed": 47,
+  "drop_at": null
+ },
+ "scenes": [
+  {
+   "type": "typewriter",
+   "vo": "Mein Geständnis: *1.194 Euro*. Für Rechnungen. Verloren.",
+   "min": 3.0,
+   "props": {
+    "text": "Liebes Tagebuch,\nich hab *1.194 €*\nfür Rechnungen\nverloren.",
+    "size": 96
+   }
+  },
+  {
+   "type": "kinetic",
+   "tr": "blur",
+   "vo": "Ich bin Marie, Schreinerin. Gleich erzähl ich dir, wie das aufhört.",
+   "props": {
+    "lines": [
+     "Freitag, *21:40*.",
+     "Die Werkstatt",
+     "ist still."
+    ],
+    "size": 110,
+    "top": 420
+   }
+  },
+  {
+   "type": "calendar",
+   "tr": "slide",
+   "vo": "Fünf Jahre lang. 19,90 Euro. Jeden Monat.",
+   "props": {
+    "title": "5 Jahre *Rechnungs-Abo*",
+    "amount": "−19,90 €"
+   }
+  },
+  {
+   "type": "chat",
+   "tr": "whip",
+   "vo": "Dann mein Steuerbüro: Alles bis Montag. Und die Gemeinde will eine *XRechnung*.",
+   "props": {
+    "title": "Steuerbüro Wagner",
+    "sub": "online",
+    "msgs": [
+     {
+      "text": "Hallo Marie, bitte alle Rechnungen bis Montag 🙏"
+     },
+     {
+      "text": "Und die Gemeinde braucht die Rechnung als XRechnung."
+     },
+     {
+      "me": true,
+      "text": "Heute noch? 😩"
+     }
+    ]
+   }
+  },
+  {
+   "type": "kinetic",
+   "tr": "blur",
+   "vo": "Ich dachte nur: *Nicht noch ein Abo.*",
+   "props": {
+    "lines": [
+     "Nicht noch",
+     "ein *Abo*."
+    ],
+    "size": 140,
+    "top": 520
+   }
+  },
+  {
+   "type": "ui",
+   "tr": "zoom",
+   "vo": "Heute schreibe ich mit *Billfix*. XRechnung und ZUGFeRD sind einfach drin.",
+   "props": {
+    "seg": "zugferd",
+    "label": "XRechnung & ZUGFeRD"
+   }
+  },
+  {
+   "type": "ui",
+   "tr": "slide",
+   "vo": "Und der Ordner fürs Steuerbüro? *Fertig.*",
+   "props": {
+    "seg": "taxoffice",
+    "label": "Ordner fürs Steuerbüro"
+   }
+  },
+  {
+   "type": "stamp",
+   "tr": "flash",
+   "vo": "Alles liegt auf meinem PC. Keine Cloud, kein Konto.",
+   "props": {
+    "text": "100 % LOKAL",
+    "sub": "Keine Cloud. Kein Konto."
+   }
+  },
+  {
+   "type": "price",
+   "tr": "zoom",
+   "vo": "Einmal 149 Euro. *Kein Abo.*",
+   "props": {
+    "kicker": "EINMALIG",
+    "price": "149",
+    "unit": "€",
+    "sub": "Kein Abo. Einmal zahlen. *Feierabend.*"
+   }
+  },
+  {
+   "type": "endcard",
+   "tr": "blur",
+   "vo": "Liebes Tagebuch: Das war mein letztes *Geständnis*.",
+   "min": 3.0,
+   "props": {
+    "line": "Ab jetzt: *pünktlich* Feierabend.",
+    "cta": "Jetzt Lizenz sichern",
+    "pills": [
+     "149 € einmalig",
+     "XRechnung",
+     "100 % lokal"
+    ]
+   }
+  }
+ ],
+ "captions": {
+  "instagram": "Mein Geständnis: 1.194 € für Rechnungen verloren. 📓 E-Rechnung ohne Abo\n\nSchreinerin Marie, Freitag 21:40: 5 Jahre × 12 × 19,90 € für ein Rechnungs-Abo. Dann will die Gemeinde eine XRechnung.\n\nHeute macht sie es mit Billfix:\n✅ XRechnung & ZUGFeRD direkt drin\n✅ Ordner fürs Steuerbüro – fertig\n✅ 100 % lokal, keine Cloud, kein Konto – einmal 149 €, kein Abo\n\nWann machst du freitags Feierabend? 17 Uhr / 20 Uhr / Was ist Feierabend? 👇\nSchick das an die Schreinerin oder den Handwerker, der freitags noch Rechnungen tippt.\n\n#erechnung #xrechnung #schreinerei #handwerkerin #rechnungsprogramm",
+  "tiktok": "Mein Geständnis: 1.194 € für Rechnungen verloren 📓 Schreinerin Marie braucht eine XRechnung – und macht mit Billfix endlich Feierabend. Einmal 149 €, kein Abo. Wann ist bei dir Feierabend? 👇\n#xrechnung #erechnung #schreinerin #handwerk #feierabend #billfix",
+  "youtube": {
+   "title": "E-Rechnung ohne Abo: Maries Feierabend-Geständnis #shorts",
+   "text": "Schreinerin Marie hat 1.194 € für ein Rechnungs-Abo gezahlt. Mit Billfix schreibt sie XRechnung und ZUGFeRD lokal auf dem PC – einmal 149 €, kein Abo."
+  }
+ }
+}
