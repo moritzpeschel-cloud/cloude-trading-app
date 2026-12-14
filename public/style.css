@@ -290,6 +290,7 @@ body{background:radial-gradient(1200px 520px at 70% -220px,rgba(135,150,255,.13)
 .gd-bar i{display:block;height:100%;transition:width .6s cubic-bezier(.2,.8,.2,1)}
 .gd-bar i.r{background:linear-gradient(90deg,#ff3f66,#ff5c7a)}
 .gd-bar i.o{background:linear-gradient(90deg,#ffa531,#ffb547)}
+.gd-bar i.o.b{opacity:.45}
 .gd-bar .tk{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink);opacity:.9}
 .gd-leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--tx3)}
 .gd-leg b{color:var(--tx);font:600 12.5px var(--mono);margin-left:4px}

@@ -107,7 +107,7 @@ function sheet(k) {
 function guard() {
   const el = $('#guard'); if (!el) return; const c = SK.cfg, o = SK.own;
   if (c.riskMode !== 'eur' || !o) { el.hidden = true; return; } el.hidden = false;
-  const fx = o.fx || 1, cu = o.cur || (c.riskCcy === 'EUR' ? '€' : '$'), lim = c.maxDailyLossEur, per = c.riskEur;
+  const fx = o.fx || 1, cu = o.cur || (c.riskCcy === 'EUR' ? '€' : '$'), lim = c.maxDailyLossEur, P = SK.prop && SK.prop.on ? SK.prop : null, per = P ? Math.min(c.riskEur, P.cap * fx) : c.riskEur;
   const p24 = (o.used24 || 0) > (o.realizedLoss || 0) + (o.openRisk || 0) + 1e-9, real = (p24 ? o.gbk24 : o.realizedLoss || 0) * fx, open = (p24 ? o.open24 : o.openRisk || 0) * fx, used = real + open, free = Math.max(0, lim - used);
   const w = v => Math.max(0, Math.min(100, v / lim * 100)).toFixed(2) + '%', m = v => nf(v, 0) + ' ' + cu;
   const canTrade = free + 1e-9 >= Math.min(per, lim) && !c.kill && o.entriesToday < c.maxTradesDay;
@@ -117,10 +117,19 @@ function guard() {
     <div class="gd-free ${free <= 0 ? 'dn' : free < per ? 'wn' : ''}"><b>${m(free)}</b><span>noch frei</span></div></div>
     <div class="gd-bar" role="img" aria-label="Verbraucht ${m(used)} von ${m(lim)}"><i class="r" data-w="${w(real)}"></i><i class="o" data-w="${w(open)}"></i>${ticks.join('')}</div>
     <div class="gd-leg"><span><i class="r"></i>${p24 ? 'Rückgang vom 24-h-Hoch' : 'Verlust heute'} <b>${m(real)}</b></span><span><i class="o"></i>Risiko bis zu den Stops <b>${m(open)}</b></span><span><i class="f"></i>Frei <b>${m(free)}</b></span><span>Trades heute <b>${o.entriesToday}/${c.maxTradesDay}</b></span></div>
-    <div class="gd-state ${state[0]}"><i></i>${esc(state[1])}</div></div>
+    <div class="gd-state ${state[0]}"><i></i>${esc(state[1])}</div>${propBar(P, fx, m)}</div>
     <div class="gd-side"><div><span>Heute</span><b class="${cls(SK.acc.today)}">${sg(SK.acc.today)}</b></div><div><span>${(SK.cfg.broker === 'mt5') ? 'Konto (MT5)' : 'Konto (Paper)'}</span><b>${eur(SK.acc.equity)}</b></div><div><span>Gesamt</span><b class="${cls(SK.acc.total)}">${sg(SK.acc.total)}</b></div></div>`;
   el.querySelectorAll('[data-w]').forEach(x => x.style.width = x.dataset.w); el.querySelectorAll('[data-l]').forEach(x => x.style.left = x.dataset.l);
 }
+// Prop-Gesamtlimit (nachziehend): Abstand zur Untergrenze, offenes Risiko, Puffer, frei – und wie viel der Bot je Trade nimmt
+function propBar(P, fx, m) { if (!P) return '';
+  const L = P.maxL * fx, room = Math.max(0, P.room * fx), lost = Math.max(0, L - room), open = Math.min(room, P.open * fx), buf = Math.min(Math.max(0, room - open), P.buf * fx), free = P.free * fx;
+  const w = v => Math.max(0, Math.min(100, v / L * 100)).toFixed(2) + '%', lvl = room < .25 * L ? 'bad' : room < .5 * L ? 'wn' : 'ok';
+  return `<div class="gd-head mt2"><div><h2>Gesamtlimit (Challenge)</h2><p>Höchstens ${m(L)} unter dem bisherigen Höchststand (${m(P.peak * fx)}). Untergrenze ${m(P.floor * fx)} · je Trade höchstens ¼ des freien Spielraums.</p></div>
+    <div class="gd-free ${lvl === 'bad' ? 'dn' : lvl === 'wn' ? 'wn' : ''}"><b>${m(room)}</b><span>bis zur Grenze</span></div></div>
+    <div class="gd-bar" role="img" aria-label="Verbraucht ${m(lost)} von ${m(L)}"><i class="r" data-w="${w(lost)}"></i><i class="o" data-w="${w(open)}"></i><i class="o b" data-w="${w(buf)}"></i></div>
+    <div class="gd-leg"><span><i class="r"></i>Rückgang vom Höchststand <b>${m(lost)}</b></span><span><i class="o"></i>Risiko bis zu den Stops <b>${m(open)}</b></span><span>Puffer <b>${m(P.buf * fx)}</b></span><span><i class="f"></i>Frei <b>${m(free)}</b></span><span>Nächster Trade max. <b>${m(P.cap * fx)}</b></span></div>
+    <div class="gd-state ${lvl}"><i></i>${lvl === 'bad' ? 'Nah an der Gesamtgrenze – bei unter 5 % greift die Notbremse' : lvl === 'wn' ? 'Mehr als die Hälfte des Spielraums verbraucht – Bot handelt kleiner' : 'Genug Abstand zur Gesamtgrenze'}</div>`; }
 // ---------- Kennzahlen ----------
 function kpis() {
   const A = SK.acc, s = A.stats, k = (l, v, sub, c, id) => `<div class="kpi">${id ? `<canvas id="${id}"></canvas>` : ''}<div class="l">${l}</div><div class="v ${c || ''}">${v}</div><div class="s">${sub || ''}</div></div>`;
