@@ -18,7 +18,8 @@ const connected = () => !!S && Date.now() - S.lastSync < STALE;
 const ccyRate = () => { const c = S.account && S.account.currency; return !c || c === 'EUR' ? 1 : c === 'USD' ? EURUSD : 1; };   // Kontowährung -> EUR
 const toAcc = eur => eur * ccyRate(), toEur = v => v / ccyRate();
 const off = sym => S.offset[sym] || 0;
-const cmd = c => { c.id = 'c' + (S.seq++); c.t = Date.now(); S.queue.push(c); save(); return c; };
+const BOOT = Date.now().toString(36);   // Befehls-IDs eindeutig über Server-Neustarts (Brücke merkt sich erledigte IDs 15 Min.)
+const cmd = c => { c.id = 'c' + BOOT + '-' + (S.seq++); c.t = Date.now(); S.queue.push(c); save(); return c; };
 // Order-Kommentar trägt Strategie, Risiko (€) und Stop-Abstand – so kennt der Bot seine MT5-Trades auch nach einem Server-Neustart
 // (Render Free löscht /tmp). Format: TS<T|R>|<risiko>|<stopabstand>, max. 26 Zeichen.
 const CODE = { 'Trend-Rücksetzer': 'T', 'RSI-2-Rückkehr': 'R' }, NAMEOF = { T: 'Trend-Rücksetzer', R: 'RSI-2-Rückkehr' };
@@ -57,8 +58,10 @@ function stats() { const H = S.hist, w = H.filter(h => h.pnl > 0), l = H.filter(
   let pk = S.start || 0, dd = 0; for (const [, e] of S.curve) { pk = Math.max(pk, e); if (pk) dd = Math.max(dd, (pk - e) / pk); } const since = ms => H.filter(h => h.close > Date.now() - ms).reduce((s, h) => s + h.pnl, 0);
   return { n: H.length, wins: w.length, losses: l.length, winrate: H.length ? w.length / H.length : null, pf: gl ? gw / gl : (gw ? 99 : null), avgR: H.length ? U.mean(H.map(h => h.R || 0)) : null,
     best: H.length ? Math.max(...H.map(h => h.pnl)) : null, worst: H.length ? Math.min(...H.map(h => h.pnl)) : null, maxDD: dd, week: U.round(since(7 * 864e5), 2), month: U.round(since(30 * 864e5), 2) }; }
+// Gesendete, noch nicht von MT5 bestätigte Eröffnungen: zählen für Risiko-/Tageslimit schon mit (sonst könnten in einem Zyklus zwei volle Trades durchgehen)
+const pending = () => S ? S.queue.filter(c => c.cmd === 'open').map(c => { const m = S.meta[c.id] || {}; return { id: c.id, sym: c.sym, dir: c.dir, riskEur: m.riskEur || 0, open: c.t, pending: true }; }) : [];
 function acc() { if (!S) return null; const eq = equity();
-  return { start: S.start ?? eq, balance: S.account ? toEur(S.account.balance) : eq, pos: S.positions, orders: S.orders, hist: S.hist, curve: S.curve, dayStart: S.dayStart || { date: U.berlin().date, eq }, src: null, mt5: true }; }
+  return { start: S.start ?? eq, balance: S.account ? toEur(S.account.balance) : eq, pos: S.positions, orders: S.orders, hist: S.hist, curve: S.curve, dayStart: S.dayStart || { date: U.berlin().date, eq }, src: null, mt5: true, pend: pending() }; }
 // ---------- Brücke ----------
 function poll() { if (!S) load(); const now = Date.now(); S.queue = S.queue.filter(c => now - c.t < 10 * 60e3); return { cmds: S.queue, magic: MAGIC, watch: I.watchlist() }; }
 function sync(b, ourPrices = {}) {

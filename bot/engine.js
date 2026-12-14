@@ -41,16 +41,19 @@ function ownBook() { const acc = B.acc(), today = U.berlin().date, isToday = t =
   const closedToday = hist.filter(h => isToday(h.close)), realizedLoss = -closedToday.filter(h => h.pnl < 0).reduce((a, h) => a + h.pnl, 0), realizedNet = closedToday.reduce((a, h) => a + (h.pnl || 0), 0);
   const remRisk = p => { const d0 = Math.abs(p.entry - (p.sl0 ?? p.sl)) || 1, frac = U.clamp(p.dir * (p.entry - p.sl) / d0, 0, 1);
     if (p.riskEur) return p.riskEur * frac; const inst = I.get(p.sym); return inst ? Math.max(0, -PAPER.toEur(p.sym, p.dir * (p.sl - p.entry) * p.lots * inst.cs, p.entry)) : 0; };
-  const openRisk = pos.reduce((a, p) => a + remRisk(p), 0), upnl = pos.reduce((a, p) => a + (p.upnl || 0), 0);
-  const entriesToday = pos.filter(p => isToday(p.open)).length + hist.filter(h => isToday(h.open)).length;
-  const symsToday = [...new Set([...pos.filter(p => isToday(p.open)), ...hist.filter(h => isToday(h.open))].map(x => x.sym))];
+  // schwebend: an MT5 gesendet, noch nicht bestätigt · Limit-Orders: Risiko, falls sie ausgeführt werden – beides zählt wie ein offener Trade
+  const pend = acc.pend || [], ordRisk = o => { if (o.riskEur) return o.riskEur; const inst = I.get(o.sym); return inst && o.lots > 0 ? Math.abs(PAPER.toEur(o.sym, (o.limit - o.sl) * o.lots * inst.cs, o.limit)) || 0 : 0; };
+  const pendRisk = pend.reduce((a, x) => a + (x.riskEur || 0), 0) + (acc.orders || []).reduce((a, o) => a + ordRisk(o), 0);
+  const openRisk = pos.reduce((a, p) => a + remRisk(p), 0) + pendRisk, upnl = pos.reduce((a, p) => a + (p.upnl || 0), 0);
+  const entriesToday = pos.filter(p => isToday(p.open)).length + hist.filter(h => isToday(h.open)).length + pend.length;
+  const symsToday = [...new Set([...pos.filter(p => isToday(p.open)), ...hist.filter(h => isToday(h.open)), ...pend].map(x => x.sym))];
   const now = Date.now(); let run = 0, pk = 0, pk24 = -Infinity;
   for (const h of [...hist].sort((a, b) => a.close - b.close)) { if (h.close >= now - 864e5) pk24 = Math.max(pk24, run); run += h.pnl || 0; pk = Math.max(pk, run); if (h.close >= now - 864e5) pk24 = Math.max(pk24, run); }
   const total = run + upnl; pk = Math.max(pk, total);
   // Ergebnis, falls jetzt alle Stops greifen (Stop im Gewinn → positiver Beitrag)
   const stopPnl = p => { const d0 = Math.abs(p.entry - (p.sl0 ?? p.sl)) || 1; if (p.riskEur) return -p.riskEur * p.dir * (p.entry - p.sl) / d0;
     const inst = I.get(p.sym); return inst ? PAPER.toEur(p.sym, p.dir * (p.sl - p.entry) * p.lots * inst.cs, p.entry) : 0; };
-  const worst = run + pos.reduce((a, p) => a + stopPnl(p), 0);
+  const worst = run + pos.reduce((a, p) => a + stopPnl(p), 0) - pendRisk;
   eqTrack(total, now); for (const [, v] of EQ24) pk24 = Math.max(pk24, v); pk24 = Math.max(pk24, total);
   const gbk24 = Math.max(0, pk24 - total), open24 = Math.max(0, total - worst);
   return { realizedLoss, realizedNet, openRisk, upnl, today: realizedNet + upnl, entriesToday, symsToday, total, ddEur: Math.max(0, pk - total), gbk24, open24, used24: gbk24 + open24 }; }
@@ -102,7 +105,7 @@ async function analyze(sym, sigIn = null, ctx = null) {
   const plan = H.ausstiegPlan(sym, m, sig, entry), tm = H.timemachine(sym, m, sig, plan, CFG, U.hash(sym + m.h1[i].t));
   if (!hypo && tm.bt && tm.bt.n >= 15) { S.expect = S.expect || {}; S.expect[sym] = tm.bt.avgR; }
   if (!B.acc()) B.load(CFG.startBalance); const acc = B.acc(), prices = priceMap(), eq = B.equity(prices);
-  ctx = ctx || { cfg: CFG, acc, eq, positions: acc.pos, open: m.open, broker: brokerOk(), own: ownBook(), ...ddState(eq) };
+  ctx = ctx || { cfg: CFG, acc, eq, positions: [...acc.pos, ...(acc.pend || [])], open: m.open, broker: brokerOk(), own: ownBook(), ...ddState(eq) };
   ctx = { ...ctx, autoPause: DAILY.pausedUntil(sym), brokerOffers: B.mode === 'mt5' ? MT5.offered(sym) : true };
   // Kurssprung-Pause: bewegte sich der Markt in einer der letzten 2 Stundenkerzen > 3 ATR, 2 h lang keine neuen Einstiege in diesem Markt
   { const b = m.h1, j = H.lastClosed(b); let shock = { on: false, atr: 0, leftMin: 0 };
@@ -160,7 +163,8 @@ async function cycle() {
     const eq = B.mark(prices), cands = (S.inject || sc.cand).slice(0, 4); S.inject = null; let focus = null, best = -1, acted = null;
     for (const c of cands) {
       const m = S.markets[c.sym], key = c.sym + '|' + c.bar + '|' + c.sig.dir;
-      const a = await analyze(c.sym, c.sig, { cfg: CFG, acc, eq, positions: acc.pos, open: m.open, broker: brokerOk(), own: ownBook(), ...ddState(eq) });
+      let a; try { a = await analyze(c.sym, c.sig, { cfg: CFG, acc: B.acc(), eq, positions: [...B.acc().pos, ...(B.acc().pend || [])], open: m.open, broker: brokerOk(), own: ownBook(), ...ddState(eq) }); }
+      catch (e) { log(`${c.sym}: Analyse fehlgeschlagen (${String(e.message || e).slice(0, 80)}) – Signal übersprungen`, [], 'skip', c.sym); continue; }   // ein Markt darf den Zyklus nicht anhalten
       if (a.grade > best) { best = a.grade; focus = a; }
       if (S.dup.has(key)) { a.decision = acc.pos.some(p => p.sym === c.sym) ? 'Trade zu diesem Signal läuft bereits' : 'Signal wurde bereits entschieden'; continue; }   // dieses Signal (Kerze) wurde schon entschieden
       let decision = null;

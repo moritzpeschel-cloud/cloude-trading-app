@@ -139,5 +139,16 @@ const U = require('./bot/util'), T = require('./bot/ta'), MC = require('./bot/mo
   assert.ok(!rkNo.ok && rkNo.checks.some(c => /Beim Broker handelbar/.test(c.name)), 'nicht angebotener Markt → keine Order');
   DY._reset(); rep = DY.build({ hist: [], journal: [{ kind: 'skip', t: yd, text: 'ETHUSD VERKAUF (Trend-Rücksetzer, Note 60) – nicht gehandelt: Risiko-Veto: Beim Broker handelbar, Tageslimit (eigene Trades)' }] }, nowR);
   assert.ok(rep.skips['Beim Broker handelbar'] === 1, 'echter Veto-Grund gezählt'); assert.ok(rep.findings.some(f => /nicht anbietet/.test(f.text)), 'verpasste Signale wegen Broker im Bericht');
+  // Prop-Limit im MT5-Modus: an MT5 gesendete, noch nicht bestätigte Eröffnungen zählen sofort mit
+  // (sonst gingen im selben Zyklus zwei volle Trades durch, z. B. RSI-2 auf S&P 500 und Nasdaq gleichzeitig)
+  E.setConfig({ broker: 'mt5' }); Object.assign(MT._S(), { queue: [], positions: [], orders: [], hist: [] });
+  const r0 = E._ownBook().openRisk, cq = MT.open({ sym: 'US500', dir: 1, sl: 6850, tp: 7000, mid: 6900, by: 'RSI-2-Rückkehr', riskEur: 4.5 });
+  assert.ok(/^c[0-9a-z]+-\d+$/.test(cq.id), 'Befehls-ID eindeutig über Neustarts');
+  const obP = E._ownBook(); assert.ok(Math.abs(obP.openRisk - r0 - 4.5) < 1e-9, 'schwebende Order zählt als offenes Risiko');
+  assert.ok(obP.symsToday.includes('US500') && obP.entriesToday >= 1, 'schwebende Order zählt als Einstieg heute');
+  assert.ok(!chk({ openRisk: obP.openRisk }, 6).ok, 'zweiter voller Trade im selben Zyklus → Tageslimit-Stopp');
+  const rkSame = H2.risiko('US500', { dir: 1, tf: '1d' }, { risk: 32 }, { adj: { evR: .3 }, edge: .3, bt: { n: 30 } }, { bias: .5 }, {}, { ...base, positions: [...MT.acc().pend], own: { realizedLoss: 0, openRisk: 0, entriesToday: 0, symsToday: [] }, newRisk: 1 });
+  assert.ok(!rkSame.ok && rkSame.checks.some(c => /Nur 1 Trade je Markt/.test(c.name) && !c.ok), 'schwebende Order sperrt denselben Markt');
+  MT._S().queue = []; E.setConfig({ broker: 'paper' });
   console.log('trader-skill: alle Tests bestanden'); process.exit(0);
 })().catch(e => { console.error('FEHLER', e); process.exit(1); });
