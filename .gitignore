@@ -1,3 +1,4 @@
 node_modules/
 mt5_bridge/peak.json
 mt5_bridge/__pycache__/
+mt5_bridge/bot_settings.json

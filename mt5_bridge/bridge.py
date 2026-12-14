@@ -214,6 +214,33 @@ def peak_of(a):
     return pk
 
 
+# Bot-Einstellungen: der Server (Render Free) vergisst sie bei Neustarts – die Brücke hebt die neueste Fassung auf und schickt sie mit
+CFG_FILE = os.environ.get("CT_CFG_FILE") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "bot_settings.json")
+
+
+def cfg_load():
+    try:
+        with open(CFG_FILE, encoding="utf-8") as f:
+            c = json.load(f)
+        return c if isinstance(c, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def cfg_keep(c):
+    if not isinstance(c, dict) or not c.get("cfgT"):
+        return
+    old = cfg_load() or {}
+    if float(c.get("cfgT") or 0) <= float(old.get("cfgT") or 0):
+        return
+    try:
+        with open(CFG_FILE + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(c, f)
+        os.replace(CFG_FILE + ".tmp", CFG_FILE)
+    except OSError as e:
+        log(f"Einstellungen nicht gespeichert: {e}")
+
+
 def report(magic, results):
     a = mt5.account_info()
     acc = {"login": a.login, "server": a.server, "company": a.company, "currency": a.currency, "balance": a.balance, "equity": a.equity,
@@ -245,7 +272,7 @@ def report(magic, results):
         t = mt5.symbol_info_tick(n)
         if t and t.bid > 0 and t.ask > 0:
             prices[o] = (t.bid + t.ask) / 2
-    return {"account": acc, "positions": pos, "orders": ords, "closed": closed, "prices": prices, "results": results, "peak": peak_of(a)}
+    return {"account": acc, "positions": pos, "orders": ords, "closed": closed, "prices": prices, "results": results, "peak": peak_of(a), "cfg": cfg_load()}
 
 
 VERSION = "1.3"
@@ -327,6 +354,7 @@ def main():
     magic = first["magic"]
     resolve(first.get("watch", list(ALIASES)))
     results, done, fails = [], {}, 0
+    cfg_keep(first.get("cfg"))
     cmds = first.get("cmds", [])
     while True:
         try:
@@ -345,6 +373,7 @@ def main():
                 sys.exit("Server: " + str(resp.get("error")))
             if fails:
                 log("✅ Wieder mit dem Server verbunden.")
+            cfg_keep(resp.get("cfg"))
             results, cmds, fails = [], resp.get("cmds", []), 0
             done = {k: v for k, v in done.items() if time.time() - v < 900}
         except urllib.error.HTTPError as e:

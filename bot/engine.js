@@ -12,14 +12,14 @@ const DEF = { broker: process.env.BROKER === 'mt5' ? 'mt5' : 'paper', auto: true
   // Prop-Firma (Upcomers Thunderbolt 10K): max. Gesamtverlust 6 % = 600 $, nachziehend vom Höchststand. Je Trade höchstens ¼ des noch freien Spielraums.
   propOn: true, propStart: 10000, propMaxLoss: 600, propRiskShare: 0.25 };
 const LIM = { riskEur: [1, 1000], maxDailyLossEur: [2, 5000], maxTradesDay: [1, 20], riskPct: [0.05, 3], maxDailyLossPct: [0.5, 10], maxOpen: [1, 10], maxPerGroup: [1, 6], maxLeverage: [1, 30], minScore: [0.4, 0.95], minEV: [-0.2, 1], rr: [1, 5], horizon: [6, 120], mcRuns: [1000, 20000], propStart: [100, 1e7], propMaxLoss: [10, 1e6], propRiskShare: [0.05, 1] };
-let CFG = { ...DEF }, ALARMS = [], NOTIFY = () => {}, TIMER = null, RUNNING = false, BUSY = false;
+let CFG = { ...DEF }, CFG_FROM_FILE = false, ALARMS = [], NOTIFY = () => {}, TIMER = null, RUNNING = false, BUSY = false;
 const S = { gen: 0, cycle: 0, lastMs: 0, last: 0, helpers: {}, scanner: [], focus: null, journal: [], alarmLog: [], markets: {}, analysts: {}, error: null, started: Date.now(), dup: new Set() };
 const wl = I.watchlist();
 try { const st = JSON.parse(fs.readFileSync(CFG_FILE, 'utf8'));
   // einmalige Umstellung auf Prop-Firma-Grenzen (200 $ / Trade, 200 $ / Tag): alte Werte nicht übernehmen
   if (!('riskCcy' in st)) { delete st.riskEur; delete st.maxDailyLossEur; }
   if (!(st.cfgV >= 2)) { delete st.maxDailyLossEur; delete st.cfgV; }   // v2: Tageslimit 300 $ → 200 $
-  CFG = { ...DEF, ...st }; } catch (_) {}
+  CFG = { ...DEF, ...st }; CFG_FROM_FILE = true; } catch (_) {}
 try { ALARMS = JSON.parse(fs.readFileSync(AL_FILE, 'utf8')); } catch (_) {}
 const persist = () => { try { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(CFG_FILE, JSON.stringify(CFG)); fs.writeFileSync(AL_FILE, JSON.stringify(ALARMS)); } catch (_) {} };
 const setH = (k, r) => { S.helpers[k] = { s: r.s, t: r.t, at: Date.now() }; };
@@ -105,7 +105,7 @@ function setConfig(b) {
     else if (k === 'riskCcy') CFG.riskCcy = b.riskCcy === 'EUR' ? 'EUR' : 'USD';
     else if (typeof DEF[k] === 'boolean') CFG[k] = !!b[k];
     else if (LIM[k] && isFinite(+b[k])) CFG[k] = U.clamp(+b[k], ...LIM[k]); }
-  persist(); log(`Einstellungen geändert: ${Object.keys(b).filter(k => k in DEF).map(k => k + '=' + CFG[k]).join(', ')}`, [], 'cfg'); return CFG;
+  CFG.cfgT = Date.now(); persist(); log(`Einstellungen geändert: ${Object.keys(b).filter(k => k in DEF).map(k => k + '=' + CFG[k]).join(', ')}`, [], 'cfg'); return CFG;
 }
 // ---------- Analyse eines Symbols (auch ohne Trade, z. B. „Analysieren“ im Dashboard) ----------
 async function analyze(sym, sigIn = null, ctx = null) {
@@ -223,7 +223,7 @@ async function cycle() {
 }
 // Notbremse: Liegt das Konto weniger als 5 % der Gesamtgrenze über der Untergrenze, alles schließen und Not-Aus setzen (Challenge retten)
 function propGuard(eq) { const pr = propState(eq); S.prop = pr; if (!pr.on || pr.room > .05 * pr.maxL || CFG.kill) return;
-  const n = closeAll('Prop-Notbremse: Gesamtlimit fast erreicht').length; CFG.kill = true; persist();
+  const n = closeAll('Prop-Notbremse: Gesamtlimit fast erreicht').length; CFG.kill = true; CFG.cfgT = Date.now(); persist();
   log(`⛔ Prop-Notbremse: nur noch ${PAPER.eurToCcy(pr.room, CFG.riskCcy).toFixed(0)} ${PAPER.sym$(CFG.riskCcy)} bis zur Gesamtgrenze – ${n} Trade(s) geschlossen, Not-Aus AN`, [{ n: 'Risiko', e: 'Prop' }], 'cfg');
   NOTIFY({ id: 'propstop:' + U.berlin().date, kind: 'alert', color: 'red', title: '⛔ Prop-Notbremse', body: `Gesamtgrenze fast erreicht – alles geschlossen, Not-Aus an. Bitte prüfen.` }); }
 // ---------- Alarm-Helfer ----------
@@ -275,11 +275,17 @@ function start({ notify } = {}) {
 }
 function stop() { RUNNING = false; clearTimeout(TIMER); }
 // Meldet sich die Brücke mit einem Demo-Konto, handelt der Bot automatisch dort (BROKER=paper verhindert das)
-const mt5Sync = b => { const r = MT5.sync(b, priceMap());
+// Einstellungen überleben Server-Neustarts: die Brücke hebt sie auf dem PC auf und schickt sie zurück, wenn der Server frisch gestartet ist
+function restoreCfg(c) { if (!c || typeof c !== 'object' || !(+c.cfgT > (CFG.cfgT || 0))) return;
+  const keep = {}; for (const k of Object.keys(DEF)) if (k in c && k !== 'broker') keep[k] = c[k];
+  setConfig(keep); CFG.cfgT = +c.cfgT; persist(); CFG_FROM_FILE = true;
+  log('Einstellungen von der MT5-Brücke wiederhergestellt (Server war neu gestartet)', [{ n: 'Broker', e: 'Einstellungen' }], 'cfg'); }
+const withCfg = r => ({ ...r, cfg: { ...CFG, cfgT: CFG.cfgT || 0 } });
+const mt5Sync = b => { try { restoreCfg(b && b.cfg); } catch (_) {} const r = MT5.sync(b, priceMap());
   if (r.ok && CFG.broker !== 'mt5' && process.env.BROKER !== 'paper') { setConfig({ broker: 'mt5' }); const a = MT5.status().account || {};
     log(`MT5-Brücke verbunden – der Bot handelt ab jetzt im Demo-Konto ${a.login || ''} (${a.server || ''})`, [{ n: 'Broker', e: 'MT5-Demo' }], 'cfg');
     NOTIFY({ id: 'mt5on:' + (a.login || '') + ':' + U.berlin().date, kind: 'alert', color: 'green', title: '🔌 MT5-Demo verbunden', body: `Konto ${a.login || ''} · ${a.server || ''} – der Bot handelt jetzt dort` }); }
-  return r; };
+  return r.ok ? withCfg(r) : r; };
 // öffentlicher Kurzstatus (ohne Kontonummer/Server): für /healthz
 const mt5Health = () => { const st = MT5.status(), d = st.diag || {}, ago = t => t ? Math.round((Date.now() - t) / 1000) : null, h = B.acc() ? B.acc().hist || [] : [], wk = Date.now() - 7 * 864e5;
   return { trades7d: h.filter(x => x.open >= wk).length + (B.acc() ? B.acc().pos.filter(p => p.open >= wk).length : 0), openNow: B.acc() ? B.acc().pos.length : 0, ops7d: DAILY.ops(7), srvOffH: st.srvOffH ?? null, brokerSymbols: st.brokerSyms || Object.keys(st.offset || {}).sort(), mode: CFG.broker, connected: !!st.connected, lastSyncS: ago(st.lastSync), lastPollS: ago(d.poll), lastHelloS: ago(d.hello), tokenFailS: ago(d.authFail), problem: st.blocked || d.bridgeError || null }; };
@@ -293,4 +299,4 @@ async function dailyReport(manual = false) {
   NOTIFY({ id: 'daily:' + rep.date, kind: 'report', color: rep.findings.some(f => f.lvl === 'warn') || rep.actions.length ? 'red' : 'neutral', title: `📋 Tagesbericht ${d}: ${t.closed ? eur(t.pnl) + ' · ' + t.closed + ' Trade(s)' : 'keine Trades'}`, body: String(top).slice(0, 200) });
   return rep; }
 const calHealth = () => { const N = require('./news'), c = N.calendarPause(); return { ok: c.ok, paused: c.paused, next: c.next ? { title: c.next.title, t: new Date(c.next.t).toISOString() } : null, note: c.note }; };
-module.exports = { _prop: propState, _propReset: () => { PROP = { key: null, peak: 0 }; }, _eq24: () => EQ24, _ownBook: ownBook, dailyReport, reports: () => DAILY.reports(), calHealth, mt5Health, mt5Note: o => MT5.note(o), mt5Sync, mt5Poll: () => MT5.poll(), _alarms: alarms, start, stop, cycle, snapshot, analyze, setConfig, addAlarm, delAlarm, closeAll, closeOne, resetAccount, cfg: () => CFG, _S: S };
+module.exports = { _prop: propState, _propReset: () => { PROP = { key: null, peak: 0 }; }, _eq24: () => EQ24, _ownBook: ownBook, dailyReport, reports: () => DAILY.reports(), calHealth, mt5Health, mt5Note: o => MT5.note(o), mt5Sync, mt5Poll: () => withCfg(MT5.poll()), _alarms: alarms, start, stop, cycle, snapshot, analyze, setConfig, addAlarm, delAlarm, closeAll, closeOne, resetAccount, cfg: () => CFG, _S: S };

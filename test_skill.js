@@ -163,5 +163,11 @@ const U = require('./bot/util'), T = require('./bot/ta'), MC = require('./bot/mo
     const rkP = (prop, nr) => H2.risiko(...okArgs, { ...base, cfg: { ...C0, kill: false }, own: { realizedLoss: 0, openRisk: 0, entriesToday: 0, symsToday: [] }, newRisk: nr, prop });
     assert.ok(rkP(P($(600)), $(100)).ok, 'genug Abstand → erlaubt');
     const rkF = rkP(P($(150), $(80)), $(50)); assert.ok(!rkF.ok && rkF.checks.some(c => c.name === 'Prop-Gesamtlimit' && !c.ok), 'Abstand 150 − offen 80 − Puffer 60 < 50 → Stopp'); }
+  // Einstellungen überleben Server-Neustarts: neuere Fassung von der Brücke wird übernommen, ältere nicht
+  { const acctR = { login: 5, server: 'x', currency: 'USD', balance: 1e4, equity: 1e4, trade_mode: 'DEMO' }, r0 = E.cfg().riskEur;
+    const res = E.mt5Sync({ account: acctR, positions: [], orders: [], closed: [], prices: {}, cfg: { ...E.cfg(), riskEur: 77, kill: true, cfgT: Date.now() + 5000 } });
+    assert.equal(E.cfg().riskEur, 77, 'Einstellung von der Brücke wiederhergestellt'); assert.ok(E.cfg().kill, 'Not-Aus überlebt Neustart'); assert.ok(res.cfg && res.cfg.cfgT > 0, 'Server schickt Einstellungen an die Brücke');
+    E.mt5Sync({ account: acctR, positions: [], orders: [], closed: [], prices: {}, cfg: { ...E.cfg(), riskEur: 11, cfgT: 1 } }); assert.equal(E.cfg().riskEur, 77, 'ältere Fassung wird ignoriert');
+    E.setConfig({ riskEur: r0, kill: false, broker: 'paper' }); }
   console.log('trader-skill: alle Tests bestanden'); process.exit(0);
 })().catch(e => { console.error('FEHLER', e); process.exit(1); });
