@@ -8,8 +8,10 @@ const M = require('./market'), T = require('./ta'), H = require('./helpers'), PA
 const K = require('./congress'), AI = require('./claude'), DAILY = require('./daily');
 const DIR = process.env.DATA_DIR || '/tmp/cloude-skill', CFG_FILE = path.join(DIR, 'config.json'), AL_FILE = path.join(DIR, 'alarms.json');
 let B = PAPER;
-const DEF = { broker: process.env.BROKER === 'mt5' ? 'mt5' : 'paper', auto: true, kill: false, riskMode: 'eur', riskCcy: 'USD', riskEur: 200, maxDailyLossEur: 200, cfgV: 2, maxTradesDay: 10, riskPct: 0.5, maxDailyLossPct: 3, maxOpen: 4, maxPerGroup: 2, maxLeverage: 10, minScore: 0.62, minEV: 0.05, rr: 2, horizon: 48, mcRuns: 10000, claude: false, startBalance: 10000, intervalS: 60 };
-const LIM = { riskEur: [1, 1000], maxDailyLossEur: [2, 5000], maxTradesDay: [1, 20], riskPct: [0.05, 3], maxDailyLossPct: [0.5, 10], maxOpen: [1, 10], maxPerGroup: [1, 6], maxLeverage: [1, 30], minScore: [0.4, 0.95], minEV: [-0.2, 1], rr: [1, 5], horizon: [6, 120], mcRuns: [1000, 20000] };
+const DEF = { broker: process.env.BROKER === 'mt5' ? 'mt5' : 'paper', auto: true, kill: false, riskMode: 'eur', riskCcy: 'USD', riskEur: 200, maxDailyLossEur: 200, cfgV: 2, maxTradesDay: 10, riskPct: 0.5, maxDailyLossPct: 3, maxOpen: 4, maxPerGroup: 2, maxLeverage: 10, minScore: 0.62, minEV: 0.05, rr: 2, horizon: 48, mcRuns: 10000, claude: false, startBalance: 10000, intervalS: 60,
+  // Prop-Firma (Upcomers Thunderbolt 10K): max. Gesamtverlust 6 % = 600 $, nachziehend vom Höchststand. Je Trade höchstens ¼ des noch freien Spielraums.
+  propOn: true, propStart: 10000, propMaxLoss: 600, propRiskShare: 0.25 };
+const LIM = { riskEur: [1, 1000], maxDailyLossEur: [2, 5000], maxTradesDay: [1, 20], riskPct: [0.05, 3], maxDailyLossPct: [0.5, 10], maxOpen: [1, 10], maxPerGroup: [1, 6], maxLeverage: [1, 30], minScore: [0.4, 0.95], minEV: [-0.2, 1], rr: [1, 5], horizon: [6, 120], mcRuns: [1000, 20000], propStart: [100, 1e7], propMaxLoss: [10, 1e6], propRiskShare: [0.05, 1] };
 let CFG = { ...DEF }, ALARMS = [], NOTIFY = () => {}, TIMER = null, RUNNING = false, BUSY = false;
 const S = { gen: 0, cycle: 0, lastMs: 0, last: 0, helpers: {}, scanner: [], focus: null, journal: [], alarmLog: [], markets: {}, analysts: {}, error: null, started: Date.now(), dup: new Set() };
 const wl = I.watchlist();
@@ -57,6 +59,18 @@ function ownBook() { const acc = B.acc(), today = U.berlin().date, isToday = t =
   eqTrack(total, now); for (const [, v] of EQ24) pk24 = Math.max(pk24, v); pk24 = Math.max(pk24, total);
   const gbk24 = Math.max(0, pk24 - total), open24 = Math.max(0, total - worst);
   return { realizedLoss, realizedNet, openRisk, upnl, today: realizedNet + upnl, entriesToday, symsToday, total, ddEur: Math.max(0, pk - total), gbk24, open24, used24: gbk24 + open24 }; }
+// Prop-Gesamtlimit (nachziehend): Untergrenze = Höchststand − max. Gesamtverlust. Gilt fürs GANZE Konto (nicht nur eigene Trades).
+// Puffer 10 % der Grenze gegen Kurslücken/Slippage. Höchststand: Startkapital, eigene Messung, MT5-Brücke (merkt ihn sich auf dem PC).
+// Der Höchststand gehört zu genau einem Konto (MT5-Login bzw. Paper-Konto) – Wechsel/Reset beginnt neu.
+const PK_FILE = path.join(DIR, 'prop_peak.json'); let PROP = { key: null, peak: 0 }; try { PROP = { key: null, peak: 0, ...JSON.parse(fs.readFileSync(PK_FILE, 'utf8')) }; } catch (_) {}
+function propState(eq) { if (!CFG.propOn || !(eq > 0)) return { on: false };
+  const acc = B.acc(), mt = B.mode === 'mt5', a = mt ? MT5.status().account || {} : null, key = mt ? 'mt5:' + (a.login || '?') : 'paper:' + acc.start + ':' + (acc.created || '');
+  if (PROP.key !== key) PROP = { key, peak: 0 };
+  const maxL = PAPER.ccyToEur(CFG.propMaxLoss, CFG.riskCcy);
+  const pk = Math.max(PROP.peak, eq, mt ? Math.max(MT5.peakEur ? MT5.peakEur() : 0, PAPER.ccyToEur(CFG.propStart, CFG.riskCcy)) : 0);   // Paper: Höchststand ab dem ersten Messpunkt (kein Sofort-Alarm für alte Paper-Verluste)   // MT5: nie unter dem Challenge-Startkapital
+  if (pk > PROP.peak + .5) { PROP.peak = pk; try { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(PK_FILE, JSON.stringify({ ...PROP, t: Date.now() })); } catch (_) {} }
+  const floor = pk - maxL, room = eq - floor, open = ownBook().openRisk, buf = .1 * maxL, free = Math.max(0, room - open - buf);
+  return { on: true, peak: pk, floor, room, open, buf, free, cap: CFG.propRiskShare * free, maxL, usedPct: U.clamp(1 - room / maxL, 0, 1) }; }
 function ddState(eq) { let dd, ddEur = null;
   if (CFG.riskMode === 'eur') { ddEur = ownBook().ddEur; dd = ddEur / (100 * PAPER.ccyToEur(CFG.riskEur, CFG.riskCcy)); }   // Bot-Budget = 100 × Risiko je Trade (5 € → 500 €)
   else { const acc = B.acc(); let pk = acc.start || eq; for (const [, e] of acc.curve || []) pk = Math.max(pk, e); pk = Math.max(pk, eq); dd = pk > 0 ? Math.max(0, (pk - eq) / pk) : 0; }
@@ -105,7 +119,7 @@ async function analyze(sym, sigIn = null, ctx = null) {
   const plan = H.ausstiegPlan(sym, m, sig, entry), tm = H.timemachine(sym, m, sig, plan, CFG, U.hash(sym + m.h1[i].t));
   if (!hypo && tm.bt && tm.bt.n >= 15) { S.expect = S.expect || {}; S.expect[sym] = tm.bt.avgR; }
   if (!B.acc()) B.load(CFG.startBalance); const acc = B.acc(), prices = priceMap(), eq = B.equity(prices);
-  ctx = ctx || { cfg: CFG, acc, eq, positions: [...acc.pos, ...(acc.pend || [])], open: m.open, broker: brokerOk(), own: ownBook(), ...ddState(eq) };
+  ctx = ctx || { cfg: CFG, acc, eq, positions: [...acc.pos, ...(acc.pend || [])], open: m.open, broker: brokerOk(), own: ownBook(), prop: propState(eq), ...ddState(eq) };
   ctx = { ...ctx, autoPause: DAILY.pausedUntil(sym), brokerOffers: B.mode === 'mt5' ? MT5.offered(sym) : true };
   // Kurssprung-Pause: bewegte sich der Markt in einer der letzten 2 Stundenkerzen > 3 ATR, 2 h lang keine neuen Einstiege in diesem Markt
   { const b = m.h1, j = H.lastClosed(b); let shock = { on: false, atr: 0, leftMin: 0 };
@@ -160,10 +174,11 @@ async function cycle() {
     if (acts.length) B.save();
     setH('ausstieg', { s: 'done', t: acc.pos.length ? `${acc.pos.length} Trade(s) überwacht${acts.length ? ' · ' + acts.length + ' Anpassung(en)' : ''}` : 'kein offener Trade' });
     // Kandidaten durch die Helfer-Kette
-    const eq = B.mark(prices), cands = (S.inject || sc.cand).slice(0, 4); S.inject = null; let focus = null, best = -1, acted = null;
+    const eq = B.mark(prices); propGuard(eq);
+    const cands = (S.inject || sc.cand).slice(0, 4); S.inject = null; let focus = null, best = -1, acted = null;
     for (const c of cands) {
       const m = S.markets[c.sym], key = c.sym + '|' + c.bar + '|' + c.sig.dir;
-      let a; try { a = await analyze(c.sym, c.sig, { cfg: CFG, acc: B.acc(), eq, positions: [...B.acc().pos, ...(B.acc().pend || [])], open: m.open, broker: brokerOk(), own: ownBook(), ...ddState(eq) }); }
+      let a; try { a = await analyze(c.sym, c.sig, { cfg: CFG, acc: B.acc(), eq, positions: [...B.acc().pos, ...(B.acc().pend || [])], open: m.open, broker: brokerOk(), own: ownBook(), prop: propState(eq), ...ddState(eq) }); }
       catch (e) { log(`${c.sym}: Analyse fehlgeschlagen (${String(e.message || e).slice(0, 80)}) – Signal übersprungen`, [], 'skip', c.sym); continue; }   // ein Markt darf den Zyklus nicht anhalten
       if (a.grade > best) { best = a.grade; focus = a; }
       if (S.dup.has(key)) { a.decision = acc.pos.some(p => p.sym === c.sym) ? 'Trade zu diesem Signal läuft bereits' : 'Signal wurde bereits entschieden'; continue; }   // dieses Signal (Kerze) wurde schon entschieden
@@ -206,6 +221,11 @@ async function cycle() {
   } catch (e) { S.error = String(e.message || e).slice(0, 120); console.warn('cycle', e); DAILY.note('cycle', { error: S.error, intervalS: CFG.intervalS }); for (const k of Object.keys(S.helpers)) if (S.helpers[k].s === 'working') S.helpers[k].s = 'error'; }
   finally { S.lastMs = Date.now() - t0; S.last = Date.now(); S.gen = Math.floor(Date.now() / 1000); BUSY = false; }
 }
+// Notbremse: Liegt das Konto weniger als 5 % der Gesamtgrenze über der Untergrenze, alles schließen und Not-Aus setzen (Challenge retten)
+function propGuard(eq) { const pr = propState(eq); S.prop = pr; if (!pr.on || pr.room > .05 * pr.maxL || CFG.kill) return;
+  const n = closeAll('Prop-Notbremse: Gesamtlimit fast erreicht').length; CFG.kill = true; persist();
+  log(`⛔ Prop-Notbremse: nur noch ${PAPER.eurToCcy(pr.room, CFG.riskCcy).toFixed(0)} ${PAPER.sym$(CFG.riskCcy)} bis zur Gesamtgrenze – ${n} Trade(s) geschlossen, Not-Aus AN`, [{ n: 'Risiko', e: 'Prop' }], 'cfg');
+  NOTIFY({ id: 'propstop:' + U.berlin().date, kind: 'alert', color: 'red', title: '⛔ Prop-Notbremse', body: `Gesamtgrenze fast erreicht – alles geschlossen, Not-Aus an. Bitte prüfen.` }); }
 // ---------- Alarm-Helfer ----------
 async function alarms(prices, eq) {
   const acc = B.acc(), fired = [];
@@ -244,7 +264,7 @@ function snapshot() {
     pos: acc.pos.map(p => ({ id: p.id, sym: p.sym, dir: p.dir, lots: p.lots, entry: p.entry, sl: p.sl, tp: p.tp, sl0: p.sl0, open: p.open, upnl: p.upnl, last: p.last, by: p.by, be: p.be, dp: I.get(p.sym).dp, R: U.round(p.dir * (p.last - p.entry) / Math.abs(p.entry - p.sl0), 2), meta: p.meta })),
     orders: acc.orders.map(o => ({ id: o.id, sym: o.sym, dir: o.dir, lots: o.lots, limit: o.limit, sl: o.sl, tp: o.tp, expires: o.expires, by: o.by, dp: I.get(o.sym).dp })),
     hist: acc.hist.slice(0, 60).map(h => ({ ...h, dp: I.get(h.sym) ? I.get(h.sym).dp : 2 })),
-    perf: perfCheck(), dd: ddState(eq), daily: { last: DAILY.reports()[0] || null, paused: DAILY.pauses(), hour: DAILY.REPORT_HOUR }, own: { today: U.round(ob.today, 2), total: U.round(ob.total, 2), realizedLoss: U.round(ob.realizedLoss, 2), openRisk: U.round(ob.openRisk, 2), entriesToday: ob.entriesToday, ddEur: U.round(ob.ddEur, 2), gbk24: U.round(ob.gbk24, 2), open24: U.round(ob.open24, 2), used24: U.round(ob.used24, 2), fx: PAPER.eurToCcy(1, CFG.riskCcy), cur: PAPER.sym$(CFG.riskCcy) },
+    perf: perfCheck(), dd: ddState(eq), prop: (p => p.on ? { ...p, ccy: CFG.riskCcy, cur: PAPER.sym$(CFG.riskCcy), fx: PAPER.eurToCcy(1, CFG.riskCcy) } : p)(propState(eq)), daily: { last: DAILY.reports()[0] || null, paused: DAILY.pauses(), hour: DAILY.REPORT_HOUR }, own: { today: U.round(ob.today, 2), total: U.round(ob.total, 2), realizedLoss: U.round(ob.realizedLoss, 2), openRisk: U.round(ob.openRisk, 2), entriesToday: ob.entriesToday, ddEur: U.round(ob.ddEur, 2), gbk24: U.round(ob.gbk24, 2), open24: U.round(ob.open24, 2), used24: U.round(ob.used24, 2), fx: PAPER.eurToCcy(1, CFG.riskCcy), cur: PAPER.sym$(CFG.riskCcy) },
     scanner: S.scanner, focus: f, journal: S.journal.slice(0, 60), alarms: ALARMS.filter(a => !a.done), alarmLog: S.alarmLog.slice(0, 20), kongress: { ...K.state(), latest: K.latest(12) } };
 }
 function start({ notify } = {}) {
@@ -273,4 +293,4 @@ async function dailyReport(manual = false) {
   NOTIFY({ id: 'daily:' + rep.date, kind: 'report', color: rep.findings.some(f => f.lvl === 'warn') || rep.actions.length ? 'red' : 'neutral', title: `📋 Tagesbericht ${d}: ${t.closed ? eur(t.pnl) + ' · ' + t.closed + ' Trade(s)' : 'keine Trades'}`, body: String(top).slice(0, 200) });
   return rep; }
 const calHealth = () => { const N = require('./news'), c = N.calendarPause(); return { ok: c.ok, paused: c.paused, next: c.next ? { title: c.next.title, t: new Date(c.next.t).toISOString() } : null, note: c.note }; };
-module.exports = { _eq24: () => EQ24, _ownBook: ownBook, dailyReport, reports: () => DAILY.reports(), calHealth, mt5Health, mt5Note: o => MT5.note(o), mt5Sync, mt5Poll: () => MT5.poll(), _alarms: alarms, start, stop, cycle, snapshot, analyze, setConfig, addAlarm, delAlarm, closeAll, closeOne, resetAccount, cfg: () => CFG, _S: S };
+module.exports = { _prop: propState, _propReset: () => { PROP = { key: null, peak: 0 }; }, _eq24: () => EQ24, _ownBook: ownBook, dailyReport, reports: () => DAILY.reports(), calHealth, mt5Health, mt5Note: o => MT5.note(o), mt5Sync, mt5Poll: () => MT5.poll(), _alarms: alarms, start, stop, cycle, snapshot, analyze, setConfig, addAlarm, delAlarm, closeAll, closeOne, resetAccount, cfg: () => CFG, _S: S };

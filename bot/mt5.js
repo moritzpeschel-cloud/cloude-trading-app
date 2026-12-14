@@ -70,6 +70,8 @@ function sync(b, ourPrices = {}) {
   if (a.trade_mode !== 0 && a.trade_mode !== 'DEMO') { S.account = null; S.blocked = 'Kein Demo-Konto – Brücke gesperrt'; return { ok: false, error: S.blocked }; }
   S.blocked = null; S.account = { login: a.login, server: String(a.server || '').slice(0, 60), company: String(a.company || '').slice(0, 60), currency: a.currency || 'EUR', balance: +a.balance || 0, equity: +a.equity || 0, leverage: a.leverage };
   if (ourPrices.EURUSD) EURUSD = ourPrices.EURUSD;
+  // Prop-Gesamtlimit (nachziehend): Höchststand des Kontos in Kontowährung. Die Brücke merkt ihn sich auf dem PC (überlebt Server-Neustarts).
+  S.peakAcc = Math.max(S.peakAcc || 0, +b.peak || 0, S.account.equity, S.account.balance);
   if (b.prices && Object.keys(b.prices).length) S.brokerSyms = Object.keys(b.prices).sort();   // Märkte, die der Broker tatsächlich anbietet (Brücke liefert Kurse)
   // Versatz Broker-Kurs vs. Bot-Kurs je Symbol (geglättet)
   for (const [sym, px] of Object.entries(b.prices || {})) { const o = ourPrices[sym]; if (!(px > 0) || !(o > 0)) continue; const d = px - o; if (Math.abs(d) / o > .05) continue; S.offset[sym] = S.offset[sym] == null ? d : S.offset[sym] * .8 + d * .2; }
@@ -98,8 +100,9 @@ function sync(b, ourPrices = {}) {
     S.hist.unshift(rec); S.hist = S.hist.slice(0, 500); delete S.meta['t' + h.position]; if (!quiet) S.events.push({ type: 'close', h: rec }); }
   save(); return { ok: true, ...poll() };
 }
+const peakEur = () => S && S.peakAcc ? toEur(S.peakAcc) : 0;
 const ensure = () => { if (!S) load(); };
 const offered = sym => !S || !S.brokerSyms || S.brokerSyms.includes(sym);
 const status = () => S ? { brokerSyms: S.brokerSyms || null, srvOffH: S.srvOffH ?? null, diag: { ...DIAG }, connected: connected(), lastSync: S.lastSync || null, account: S.account, blocked: S.blocked || null, queue: S.queue.length, magic: MAGIC, offset: Object.fromEntries(Object.entries(S.offset).map(([k, v]) => [k, U.round(v, 5)])) } : { connected: false };
 module.exports = { mode: 'mt5', load, save, reset() { throw new Error('MT5-Konto kann nicht zurückgesetzt werden – im Demo-Konto beim Broker zurücksetzen'); }, open, placeLimit, close, tick, equity, mark, stats, acc,
-  setFx: p => { if (p > .5 && p < 2) EURUSD = p; }, toEur: require('./broker').toEur, poll, sync, status, connected, cancel, note, offered, MAGIC, _S: () => S };
+  setFx: p => { if (p > .5 && p < 2) EURUSD = p; }, toEur: require('./broker').toEur, poll, sync, status, connected, cancel, note, offered, peakEur, MAGIC, _S: () => S };

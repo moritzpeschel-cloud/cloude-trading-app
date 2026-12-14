@@ -191,6 +191,29 @@ def execute(c, magic):
 
 
 # ---------------------------------------------------------------- Bericht
+# Prop-Gesamtlimit (nachziehend): höchster Kontostand je Login, auf diesem PC gespeichert – überlebt Server-Neustarts
+PEAK_FILE = os.environ.get("CT_PEAK_FILE") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "peak.json")
+
+
+def peak_of(a):
+    try:
+        with open(PEAK_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        data = {}
+    key, old = str(a.login), float(data.get(str(a.login), 0) or 0)
+    pk = max(old, float(a.equity or 0), float(a.balance or 0))
+    if pk > old + 0.005:
+        data[key] = round(pk, 2)
+        try:
+            with open(PEAK_FILE + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(data, f)
+            os.replace(PEAK_FILE + ".tmp", PEAK_FILE)
+        except OSError as e:
+            log(f"Höchststand nicht gespeichert: {e}")
+    return pk
+
+
 def report(magic, results):
     a = mt5.account_info()
     acc = {"login": a.login, "server": a.server, "company": a.company, "currency": a.currency, "balance": a.balance, "equity": a.equity,
@@ -222,10 +245,10 @@ def report(magic, results):
         t = mt5.symbol_info_tick(n)
         if t and t.bid > 0 and t.ask > 0:
             prices[o] = (t.bid + t.ask) / 2
-    return {"account": acc, "positions": pos, "orders": ords, "closed": closed, "prices": prices, "results": results}
+    return {"account": acc, "positions": pos, "orders": ords, "closed": closed, "prices": prices, "results": results, "peak": peak_of(a)}
 
 
-VERSION = "1.2"
+VERSION = "1.3"
 
 
 def hint(code):

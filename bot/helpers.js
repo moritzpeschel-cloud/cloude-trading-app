@@ -132,6 +132,8 @@ function risiko(sym, sig, plan, tm, an, nw, ctx) {
   if (ctx.brokerOffers === false) add(false, 'Beim Broker handelbar', 'dein MT5-Konto bietet diesen Markt nicht an (z. B. keine Kryptos bei MetaQuotes-Demo)');
   if (ctx.autoPause) add(false, 'Automatische Markt-Pause', `von der Tages-Routine pausiert bis ${new Date(ctx.autoPause).toLocaleDateString('de-DE')} (Live deutlich schwächer als im Test)`);
   if (ctx.shock) add(!ctx.shock.on, 'Keine Kurssprung-Pause', ctx.shock.on ? `${ctx.shock.atr.toFixed(1)} ATR in einer Kerze – ${ctx.shock.leftMin} Min. Pause` : 'ruhig');
+  if (ctx.prop && ctx.prop.on) { const pr = ctx.prop, nr = ctx.newRisk || 0, cc = v => `${B.eurToCcy(v, cfg.riskCcy).toFixed(0)} ${B.sym$(cfg.riskCcy)}`;
+    add(nr <= pr.free + 1e-9, 'Prop-Gesamtlimit', `Abstand zur Gesamtgrenze ${cc(pr.room)} − offenes Risiko ${cc(pr.open)} − Puffer ${cc(pr.buf)} = frei ${cc(pr.free)} · diese Order ${cc(nr)}`); }
   add(inst.spread / plan.risk < .12, 'Spread-Kosten', `${(inst.spread / plan.risk * 100).toFixed(1)} % des Risikos`);
   add(tm.adj.evR >= cfg.minEV, 'Erwartungswert (Rückblick)', `${tm.adj.evR >= 0 ? '+' : ''}${tm.adj.evR.toFixed(2)} R je Trade nach Kosten (min. ${cfg.minEV} R)`);
   add(tm.edge == null || tm.edge > 0, 'Regeln historisch profitabel', tm.edge == null ? 'zu wenig Historie – neutral' : `Ø ${tm.edge.toFixed(2)} R in ${tm.bt.n} Trades`);
@@ -143,7 +145,7 @@ function budget(sym, plan, tm, ctx) {
   const { cfg, eq } = ctx, inst = I.get(sym), mul = (S.RISK_MUL[S.playOf(sym)] ?? 1) * (ctx.ddMul ?? 1), riskPct = cfg.riskPct / 100 * mul;
   const bt = tm.bt || {}, p = bt.winrate ?? .4, ratio = bt.avgW && bt.avgL ? bt.avgW / bt.avgL : 1.5, kelly = Math.max(0, p - (1 - p) / ratio), kCap = kelly / 4;
   // Euro-Modus: fester Betrag je Trade (Obergrenze, ohne Kelly-Kürzung, ohne Strategie-Faktor – sonst wären bei 5 € fast keine Positionen möglich)
-  const eurMode = cfg.riskMode === 'eur', usePct = eurMode ? (B.ccyToEur(cfg.riskEur, cfg.riskCcy) * (ctx.ddMul ?? 1)) / eq : Math.min(riskPct, Math.max(riskPct * .4, kCap || riskPct * .4)), riskEur = eurMode ? B.ccyToEur(cfg.riskEur, cfg.riskCcy) * (ctx.ddMul ?? 1) : eq * usePct;
+  const eurMode = cfg.riskMode === 'eur', usePct = eurMode ? (B.ccyToEur(cfg.riskEur, cfg.riskCcy) * (ctx.ddMul ?? 1)) / eq : Math.min(riskPct, Math.max(riskPct * .4, kCap || riskPct * .4)), riskEur0 = eurMode ? B.ccyToEur(cfg.riskEur, cfg.riskCcy) * (ctx.ddMul ?? 1) : eq * usePct, riskEur = ctx.prop && ctx.prop.on ? Math.min(riskEur0, ctx.prop.cap) : riskEur0;   // Prop: höchstens ¼ des freien Spielraums
   const perLotEur = Math.abs(B.toEur(sym, plan.risk * inst.cs, plan.entry)); let lots = Math.floor(riskEur / perLotEur / inst.step) * inst.step;
   const notionalEur = Math.abs(B.toEur(sym, plan.entry * inst.cs, plan.entry)), maxLots = Math.floor(eq * cfg.maxLeverage / notionalEur / inst.step) * inst.step; lots = Math.min(lots, maxLots); lots = +lots.toFixed(6);
   const ok = lots >= inst.min, real = lots * perLotEur;

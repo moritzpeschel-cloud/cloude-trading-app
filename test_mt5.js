@@ -14,7 +14,7 @@ const srv = spawn(process.execPath, ['-e', `process.chdir(${JSON.stringify(__dir
   { env: { ...process.env, PORT, API_TOKEN: TOK, VIEW_PIN: '1', DATA_SOURCE: 'sim', DATA_DIR: TMP, SUBS_FILE: path.join(TMP, 's'), EVENTS_FILE: path.join(TMP, 'e') }, stdio: 'inherit' });
 const ctl = async (p, b = {}) => (await fetch('http://127.0.0.1:3996' + p, { method: 'POST', body: JSON.stringify(b) })).json();
 const H = { Authorization: 'Bearer ' + TOK, 'Content-Type': 'application/json' };
-let PX = {}; const bridge = (extra = {}) => execFileSync('python3', [path.join(__dirname, 'mt5_bridge/bridge.py'), '--once'], { env: { ...process.env, PYTHONPATH: FAKE, CT_URL: B, CT_TOKEN: TOK, FAKE_PX: JSON.stringify(PX), FAKE_OFF: '1.5', FAKE_STATE: STATE, ...extra } }).toString();
+let PX = {}; const bridge = (extra = {}) => execFileSync('python3', [path.join(__dirname, 'mt5_bridge/bridge.py'), '--once'], { env: { ...process.env, PYTHONPATH: FAKE, CT_URL: B, CT_TOKEN: TOK, FAKE_PX: JSON.stringify(PX), FAKE_OFF: '1.5', FAKE_STATE: STATE, CT_PEAK_FILE: STATE + '.peak', ...extra } }).toString();
 (async () => {
   for (let i = 0; i < 80; i++) { try { if ((await fetch(B + '/healthz')).ok) break; } catch {} await new Promise(r => setTimeout(r, 100)); }
   try {
@@ -26,7 +26,7 @@ let PX = {}; const bridge = (extra = {}) => execFileSync('python3', [path.join(_
     let blocked = false; try { bridge({ FAKE_MODE: '2' }); } catch (e) { blocked = /KEIN Demo-Konto/.test(e.stdout + e.stderr); } assert.ok(blocked, 'Echtgeld verweigert');
     // Diagnose: falscher Token / MT5-Login-Fehler landen im Dashboard
     await fetch(B + '/api/mt5/poll', { headers: { Authorization: 'Bearer falsch' } }); let d = (await ctl('/cycle')).broker.mt5.diag; assert.ok(d.authFail, 'Token-Fehler sichtbar');
-    try { execFileSync('python3', [path.join(__dirname, 'mt5_bridge/bridge.py')], { timeout: 4000, env: { ...process.env, PYTHONPATH: FAKE, CT_URL: B, CT_TOKEN: TOK, FAKE_STATE: STATE, FAKE_INIT_FAIL: '1' } }); } catch (_) {}
+    try { execFileSync('python3', [path.join(__dirname, 'mt5_bridge/bridge.py')], { timeout: 4000, env: { ...process.env, PYTHONPATH: FAKE, CT_URL: B, CT_TOKEN: TOK, FAKE_STATE: STATE, CT_PEAK_FILE: STATE + '.peak', FAKE_INIT_FAIL: '1' } }); } catch (_) {}
     d = (await ctl('/cycle')).broker.mt5.diag; assert.match(d.bridgeError || '', /Login fehlgeschlagen/, 'MT5-Login-Fehler sichtbar'); assert.ok(!d.authFail, 'Token jetzt ok');
     let out = bridge(); assert.match(out, /Demo-Konto 5551234/); assert.match(out, /US500→US500\.cash/); assert.match(out, /NAS100→USTEC/);
     let s = await ctl('/cycle'); assert.equal(s.broker.mode, 'mt5'); assert.ok(s.broker.mt5.connected, 'Brücke verbunden'); assert.ok(Math.abs(s.broker.mt5.offset.ETHUSD - 1.5) < PX.ETHUSD * .003, 'Kurs-Versatz erkannt ' + JSON.stringify(s.broker.mt5.offset));   // Toleranz: Simulator-Kurs kann zwischen zwei Minuten springen
@@ -45,6 +45,9 @@ let PX = {}; const bridge = (extra = {}) => execFileSync('python3', [path.join(_
     out = bridge(); assert.match(out, /geschlossen/); bridge(); s = await ctl('/cycle');
     assert.equal(s.pos.length, 0); assert.equal(s.hist[0].sym, SY); assert.ok(s.journal.some(j => new RegExp(SY + '.*geschlossen').test(j.text)), 'Schließung im Journal');
     // Brücke weg -> Risiko-Prüfung „MT5 verbunden“ blockiert neue Orders
+    // Prop: Brücke merkt sich den Höchststand des Kontos auf dem PC und meldet ihn mit
+    const pk = JSON.parse(fs.readFileSync(STATE + '.peak', 'utf8')); assert.ok(Object.values(pk)[0] > 0, 'Höchststand je Login gespeichert');
+    assert.ok(s.prop && s.prop.on && s.prop.peak > 0 && s.prop.floor < s.prop.peak, 'Prop-Gesamtlimit im Snapshot');
     console.log('mt5-brücke: alle Tests bestanden');
   } catch (e) { console.error('FEHLER', e.message, (e.stack || '').split('\n').find(l => /test_mt5/.test(l))); process.exitCode = 1; } finally { srv.kill(); process.exit(); }
 })();

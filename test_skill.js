@@ -150,5 +150,18 @@ const U = require('./bot/util'), T = require('./bot/ta'), MC = require('./bot/mo
   const rkSame = H2.risiko('US500', { dir: 1, tf: '1d' }, { risk: 32 }, { adj: { evR: .3 }, edge: .3, bt: { n: 30 } }, { bias: .5 }, {}, { ...base, positions: [...MT.acc().pend], own: { realizedLoss: 0, openRisk: 0, entriesToday: 0, symsToday: [] }, newRisk: 1 });
   assert.ok(!rkSame.ok && rkSame.checks.some(c => /Nur 1 Trade je Markt/.test(c.name) && !c.ok), 'schwebende Order sperrt denselben Markt');
   MT._S().queue = []; E.setConfig({ broker: 'paper' });
+  // Prop-Gesamtlimit (Upcomers 10K: max. 6 % = 600 $, nachziehend): Untergrenze, Puffer, ¼-Regel, Notbremse
+  { const C1 = E.cfg(); assert.ok(C1.propOn && C1.propMaxLoss === 600 && C1.propRiskShare === .25, 'Prop-Standard: 600 $, ¼ des Spielraums');
+    E._propReset(); const st = E.snapshot().acc, pr = E._prop(st.equity), $ = v => B.ccyToEur(v, 'USD');
+    assert.ok(pr.on && Math.abs(pr.floor - (pr.peak - $(600))) < 1e-6, 'Untergrenze = Höchststand − 600 $');
+    assert.ok(Math.abs(pr.free - Math.max(0, pr.room - pr.open - .1 * $(600))) < 1e-6 && Math.abs(pr.cap - .25 * pr.free) < 1e-6, 'frei = Abstand − offenes Risiko − Puffer; je Trade ¼ davon');
+    const P = (room, open = 0) => { const maxL = $(600), buf = .1 * maxL, free = Math.max(0, room - open - buf); return { on: true, peak: 1e4, floor: 1e4 - maxL, room, open, buf, free, cap: .25 * free, maxL }; };
+    const bCap = H2.budget('ETHUSD', { risk: 32, entry: 1766 }, { bt: { winrate: .3, avgW: 3, avgL: 1 } }, { cfg: C1, eq: 1e5, prop: P($(600)) });
+    assert.ok(bCap.riskEur <= .25 * ($(600) - $(60)) + 1e-6, 'frisches Konto: höchstens ¼ von 540 $ ≈ 135 $ statt 200 $');
+    const bLow = H2.budget('ETHUSD', { risk: 32, entry: 1766 }, { bt: { winrate: .3, avgW: 3, avgL: 1 } }, { cfg: C1, eq: 1e5, prop: P($(300)) });
+    assert.ok(bLow.riskEur < bCap.riskEur, 'nach Verlusten automatisch kleineres Risiko');
+    const rkP = (prop, nr) => H2.risiko(...okArgs, { ...base, cfg: { ...C0, kill: false }, own: { realizedLoss: 0, openRisk: 0, entriesToday: 0, symsToday: [] }, newRisk: nr, prop });
+    assert.ok(rkP(P($(600)), $(100)).ok, 'genug Abstand → erlaubt');
+    const rkF = rkP(P($(150), $(80)), $(50)); assert.ok(!rkF.ok && rkF.checks.some(c => c.name === 'Prop-Gesamtlimit' && !c.ok), 'Abstand 150 − offen 80 − Puffer 60 < 50 → Stopp'); }
   console.log('trader-skill: alle Tests bestanden'); process.exit(0);
 })().catch(e => { console.error('FEHLER', e); process.exit(1); });
