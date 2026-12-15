@@ -374,3 +374,11 @@ body{background:radial-gradient(1200px 520px at 70% -220px,rgba(135,150,255,.13)
 .kpis:has(> .kpi:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
 .top .brand{white-space:nowrap;font-size:16px}
 @media (max-width:480px){.kpi .v{font-size:16px}.kpi{padding:11px 12px}.gd-main{padding:16px}.gd-head h2{font-size:18px}.gd-side>div{padding:12px}.gd-side b{font-size:14px}}
+
+table.sim{width:100%;margin:12px 0 4px;border-collapse:collapse;font:500 12.5px var(--mono);font-variant-numeric:tabular-nums}
+table.sim th{font:600 11px var(--sans,inherit);color:var(--tx3);text-align:right;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.08)}
+table.sim th:first-child,table.sim td:first-child{text-align:left}
+table.sim td{text-align:right;padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.04);color:var(--tx2)}
+table.sim td.dn{color:var(--dn)}
+table.sim tr.best td{color:var(--up);font-weight:700}
+table.sim tr.cur td:first-child::after{content:' ◂ eingestellt';color:var(--tx3);font-weight:400}

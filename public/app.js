@@ -107,7 +107,7 @@ function sheet(k) {
 function guard() {
   const el = $('#guard'); if (!el) return; const c = SK.cfg, o = SK.own;
   if (c.riskMode !== 'eur' || !o) { el.hidden = true; return; } el.hidden = false;
-  const fx = o.fx || 1, cu = o.cur || (c.riskCcy === 'EUR' ? '€' : '$'), lim = c.maxDailyLossEur, P = SK.prop && SK.prop.on ? SK.prop : null, per = P ? Math.min(c.riskEur, P.cap * fx) : c.riskEur;
+  const fx = o.fx || 1, cu = o.cur || (c.riskCcy === 'EUR' ? '€' : '$'), lim = c.maxDailyLossEur, P = SK.prop && SK.prop.on ? SK.prop : null, PD = P && P.day && P.day.on ? P.day : null, per = P ? Math.min(c.riskEur, P.cap * fx, PD ? PD.free * fx : Infinity) : c.riskEur;
   const p24 = (o.used24 || 0) > (o.realizedLoss || 0) + (o.openRisk || 0) + 1e-9, real = (p24 ? o.gbk24 : o.realizedLoss || 0) * fx, open = (p24 ? o.open24 : o.openRisk || 0) * fx, used = real + open, free = Math.max(0, lim - used);
   const w = v => Math.max(0, Math.min(100, v / lim * 100)).toFixed(2) + '%', m = v => nf(v, 0) + ' ' + cu;
   const canTrade = free + 1e-9 >= Math.min(per, lim) && !c.kill && o.entriesToday < c.maxTradesDay;
@@ -117,10 +117,33 @@ function guard() {
     <div class="gd-free ${free <= 0 ? 'dn' : free < per ? 'wn' : ''}"><b>${m(free)}</b><span>noch frei</span></div></div>
     <div class="gd-bar" role="img" aria-label="Verbraucht ${m(used)} von ${m(lim)}"><i class="r" data-w="${w(real)}"></i><i class="o" data-w="${w(open)}"></i>${ticks.join('')}</div>
     <div class="gd-leg"><span><i class="r"></i>${p24 ? 'Rückgang vom 24-h-Hoch' : 'Verlust heute'} <b>${m(real)}</b></span><span><i class="o"></i>Risiko bis zu den Stops <b>${m(open)}</b></span><span><i class="f"></i>Frei <b>${m(free)}</b></span><span>Trades heute <b>${o.entriesToday}/${c.maxTradesDay}</b></span></div>
-    <div class="gd-state ${state[0]}"><i></i>${esc(state[1])}</div>${propBar(P, fx, m)}</div>
+    <div class="gd-state ${state[0]}"><i></i>${esc(state[1])}</div>${dayBar(PD, fx, m)}${propBar(P, fx, m)}${consistBox(P && P.consist, fx, m)}${simBox(P && P.sim, c)}</div>
     <div class="gd-side"><div><span>Heute</span><b class="${cls(SK.acc.today)}">${sg(SK.acc.today)}</b></div><div><span>${(SK.cfg.broker === 'mt5') ? 'Konto (MT5)' : 'Konto (Paper)'}</span><b>${eur(SK.acc.equity)}</b></div><div><span>Gesamt</span><b class="${cls(SK.acc.total)}">${sg(SK.acc.total)}</b></div></div>`;
   el.querySelectorAll('[data-w]').forEach(x => x.style.width = x.dataset.w); el.querySelectorAll('[data-l]').forEach(x => x.style.left = x.dataset.l);
 }
+// Prop-Tagesgrenze (ganzes Konto, vom Tagesbeginn): wie viel bis zur Grenze, Notbremse bei < 10 %
+function dayBar(D, fx, m) { if (!D) return '';
+  const L = D.lim * fx, room = Math.max(0, D.room * fx), lost = Math.max(0, L - room), open = Math.min(room, D.open * fx), buf = Math.min(Math.max(0, room - open), D.buf * fx);
+  const w = v => Math.max(0, Math.min(100, v / L * 100)).toFixed(2) + '%', lvl = D.paused || room < .25 * L ? 'bad' : room < .5 * L ? 'wn' : 'ok';
+  return `<div class="gd-head mt2"><div><h2>Tagesgrenze (Challenge)</h2><p>Das ganze Konto darf heute höchstens ${m(L)} unter dem Tagesbeginn (${m(D.ref * fx)}) liegen, inkl. offener Trades. Untergrenze ${m(D.floor * fx)}.</p></div>
+    <div class="gd-free ${lvl === 'bad' ? 'dn' : lvl === 'wn' ? 'wn' : ''}"><b>${m(room)}</b><span>bis zur Tagesgrenze</span></div></div>
+    <div class="gd-bar" role="img" aria-label="Heute verbraucht ${m(lost)} von ${m(L)}"><i class="r" data-w="${w(lost)}"></i><i class="o" data-w="${w(open)}"></i><i class="o b" data-w="${w(buf)}"></i></div>
+    <div class="gd-leg"><span><i class="r"></i>Minus seit Tagesbeginn <b>${m(lost)}</b></span><span><i class="o"></i>Risiko bis zu den Stops <b>${m(open)}</b></span><span>Puffer <b>${m(D.buf * fx)}</b></span><span><i class="f"></i>Frei <b>${m(D.free * fx)}</b></span></div>
+    <div class="gd-state ${lvl}"><i></i>${D.paused ? 'Tages-Notbremse ausgelöst – bis zum nächsten Handelstag keine neuen Trades' : lvl === 'bad' ? 'Nah an der Tagesgrenze – bei unter 10 % schließt der Bot alles' : lvl === 'wn' ? 'Mehr als die Hälfte des Tages-Spielraums verbraucht' : 'Genug Abstand zur Tagesgrenze'}</div>`; }
+// Konsistenz-Regel: Anteil des besten Tages am Gesamtgewinn
+function consistBox(C, fx, m) { if (!C) return ''; const lim = Math.round(C.limit * 100), sh = C.share == null ? null : Math.round(C.share * 100);
+  const lvl = C.share == null ? 'ok' : !C.ok ? 'bad' : C.share > C.limit * .8 ? 'wn' : 'ok';
+  const txt = C.total <= 0 ? `Noch kein Gesamtgewinn – die Regel (bester Tag ≤ ${lim} %) wird erst bei der Auszahlung geprüft` : !C.ok ? `Bester Tag (${C.bestDay}) = ${sh} % des Gesamtgewinns – über ${lim} %. Mehr Handelstage mit Gewinn senken den Anteil` : `Bester Tag ${sh} % des Gesamtgewinns – unter ${lim} %`;
+  return `<div class="gd-head mt2"><div><h2>Konsistenz (bester Tag ≤ ${lim} %)</h2><p>${C.src === 'konto' ? 'Tagesergebnisse des ganzen Kontos (60 Tage, von der MT5-Brücke).' : 'Nur Bot-Trades, soweit bekannt – genauer ab MT5-Brücke 1.4.'} ${C.days} Handelstag(e), Gesamt ${m(C.total * fx)}, bester Tag ${m(C.best * fx)}.</p></div>
+    <div class="gd-free ${lvl === 'bad' ? 'dn' : lvl === 'wn' ? 'wn' : ''}"><b>${sh == null ? '–' : sh + ' %'}</b><span>bester Tag</span></div></div>
+    <div class="gd-state ${lvl}"><i></i>${esc(txt)}${C.maxToday != null ? ` · heute höchstens ${m(C.maxToday * fx)} Gewinn, damit es passt (bisher ${m(C.today * fx)})` : ''}</div>`; }
+// Challenge-Simulator: Wie oft wären die Grenzen mit x $ je Trade verletzt worden?
+function simBox(R, c) { if (!R) return ''; const cu = R.cur || '$';
+  if (!R.ok) return `<div class="gd-head mt2"><div><h2>Challenge-Simulator</h2><p>${esc(R.note || 'noch keine Daten')}</p></div></div>`;
+  const rows = R.rows.map(x => `<tr class="${x.risk === R.best ? 'best' : ''}${x.risk === c.riskEur ? ' cur' : ''}"><td>${x.risk} ${cu}</td><td class="${x.failRate > R.maxFail ? 'dn' : ''}">${Math.round(x.failRate * 100)} %</td><td>${x.median >= 0 ? '+' : ''}${nf(x.median, 0)} ${cu}</td><td>${nf(x.trades, 0)}</td></tr>`).join('');
+  return `<div class="gd-head mt2"><div><h2>Challenge-Simulator</h2><p>Die echten Regeln des Bots auf ${R.trades} Trades aus dem Rückblick (${esc((R.syms || []).join(', '))}), ab jeder Woche ${R.windowD} Tage durchgespielt – mit Gesamt- und Tagesgrenze und der ¼-Regel. Näherung: gleichzeitige Trades nicht berücksichtigt.</p></div></div>
+    <table class="sim"><thead><tr><th>Risiko je Trade</th><th>Grenze verletzt</th><th>Ergebnis (Median)</th><th>Trades</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="gd-state ${R.best == null ? 'bad' : R.best < c.riskEur ? 'wn' : 'ok'}"><i></i>${R.best == null ? 'Keine Stufe bleibt unter ' + Math.round(R.maxFail * 100) + ' % Verletzungen – Risiko deutlich senken' : R.best < c.riskEur ? `Empfehlung: höchstens ${R.best} ${cu} je Trade (eingestellt: ${c.riskEur} ${cu})` : `Eingestellte ${c.riskEur} ${cu} je Trade liegen im sicheren Bereich (beste Stufe ${R.best} ${cu})`}</div>`; }
 // Prop-Gesamtlimit (nachziehend): Abstand zur Untergrenze, offenes Risiko, Puffer, frei – und wie viel der Bot je Trade nimmt
 function propBar(P, fx, m) { if (!P) return '';
   const L = P.maxL * fx, room = Math.max(0, P.room * fx), lost = Math.max(0, L - room), open = Math.min(room, P.open * fx), buf = Math.min(Math.max(0, room - open), P.buf * fx), free = P.free * fx;

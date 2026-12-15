@@ -5,13 +5,16 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const M = require('./market'), T = require('./ta'), H = require('./helpers'), PAPER = require('./broker'), MT5 = require('./mt5'), I = require('./instruments'), U = require('./util');
+const CH = require('./challenge'), BT = require('./backtest'), ST = require('./strategy');
 const K = require('./congress'), AI = require('./claude'), DAILY = require('./daily');
 const DIR = process.env.DATA_DIR || '/tmp/cloude-skill', CFG_FILE = path.join(DIR, 'config.json'), AL_FILE = path.join(DIR, 'alarms.json');
 let B = PAPER;
 const DEF = { broker: process.env.BROKER === 'mt5' ? 'mt5' : 'paper', auto: true, kill: false, riskMode: 'eur', riskCcy: 'USD', riskEur: 200, maxDailyLossEur: 200, cfgV: 2, maxTradesDay: 10, riskPct: 0.5, maxDailyLossPct: 3, maxOpen: 4, maxPerGroup: 2, maxLeverage: 10, minScore: 0.62, minEV: 0.05, rr: 2, horizon: 48, mcRuns: 10000, claude: false, startBalance: 10000, intervalS: 60,
   // Prop-Firma (Upcomers Thunderbolt 10K): max. Gesamtverlust 6 % = 600 $, nachziehend vom Höchststand. Je Trade höchstens ¼ des noch freien Spielraums.
-  propOn: true, propStart: 10000, propMaxLoss: 600, propRiskShare: 0.25 };
-const LIM = { riskEur: [1, 1000], maxDailyLossEur: [2, 5000], maxTradesDay: [1, 20], riskPct: [0.05, 3], maxDailyLossPct: [0.5, 10], maxOpen: [1, 10], maxPerGroup: [1, 6], maxLeverage: [1, 30], minScore: [0.4, 0.95], minEV: [-0.2, 1], rr: [1, 5], horizon: [6, 120], mcRuns: [1000, 20000], propStart: [100, 1e7], propMaxLoss: [10, 1e6], propRiskShare: [0.05, 1] };
+  propOn: true, propStart: 10000, propMaxLoss: 600, propRiskShare: 0.25,
+  // Tagesgrenze 3 % = 300 $ (vom höheren Wert aus Kontostand/Equity zu Tagesbeginn, Serverzeit des Brokers) · Konsistenz: bester Tag ≤ 20 % des Gesamtgewinns
+  propDayLoss: 300, propConsist: 20 };
+const LIM = { riskEur: [1, 1000], maxDailyLossEur: [2, 5000], maxTradesDay: [1, 20], riskPct: [0.05, 3], maxDailyLossPct: [0.5, 10], maxOpen: [1, 10], maxPerGroup: [1, 6], maxLeverage: [1, 30], minScore: [0.4, 0.95], minEV: [-0.2, 1], rr: [1, 5], horizon: [6, 120], mcRuns: [1000, 20000], propStart: [100, 1e7], propMaxLoss: [10, 1e6], propRiskShare: [0.05, 1], propDayLoss: [10, 1e6], propConsist: [5, 100] };
 let CFG = { ...DEF }, CFG_FROM_FILE = false, ALARMS = [], NOTIFY = () => {}, TIMER = null, RUNNING = false, BUSY = false;
 const S = { gen: 0, cycle: 0, lastMs: 0, last: 0, helpers: {}, scanner: [], focus: null, journal: [], alarmLog: [], markets: {}, analysts: {}, error: null, started: Date.now(), dup: new Set() };
 const wl = I.watchlist();
@@ -71,6 +74,39 @@ function propState(eq) { if (!CFG.propOn || !(eq > 0)) return { on: false };
   if (pk > PROP.peak + .5) { PROP.peak = pk; try { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(PK_FILE, JSON.stringify({ ...PROP, t: Date.now() })); } catch (_) {} }
   const floor = pk - maxL, room = eq - floor, open = ownBook().openRisk, buf = .1 * maxL, free = Math.max(0, room - open - buf);
   return { on: true, peak: pk, floor, room, open, buf, free, cap: CFG.propRiskShare * free, maxL, usedPct: U.clamp(1 - room / maxL, 0, 1) }; }
+// Tag der Prop-Firma: Serverzeit des Brokers (MT5 meldet sie, Standard UTC+2), im Paper-Modus Berlin
+const propDayKey = (t = Date.now()) => B.mode === 'mt5' ? new Date(t + (MT5.status().srvOffH ?? 2) * 3600e3).toISOString().slice(0, 10) : U.berlin(t).date;
+// Prop-Tagesgrenze: Untergrenze = höherer Wert aus Kontostand/Equity zu Tagesbeginn − Tagesgrenze. Gilt fürs ganze Konto.
+// Der Tagesbeginn-Wert wandert mit den Einstellungen zur MT5-Brücke (überlebt Server-Neustarts).
+function propDay(eq, pr, now = Date.now()) { if (!pr || !pr.on || !(CFG.propDayLoss > 0)) return { on: false };
+  const d = propDayKey(now), acc = B.acc(), cur = CFG.propDay;
+  if (!cur || cur.d !== d || cur.key !== PROP.key) {
+    if (B.mode === 'mt5' && !MT5.connected()) return { on: false, wait: true };   // erst nach der ersten Meldung der Brücke (sonst falscher Startwert)
+    CFG.propDay = { d, key: PROP.key, ref: U.round(Math.max(eq, acc.balance || eq), 2) }; CFG.cfgT = now; persist(); }
+  const lim = PAPER.ccyToEur(CFG.propDayLoss, CFG.riskCcy), ref = CFG.propDay.ref, floor = ref - lim, room = eq - floor, open = pr.open, buf = .1 * lim;
+  return { on: true, d, ref, lim, floor, room, open, buf, free: Math.max(0, room - open - buf), usedPct: U.clamp(1 - room / lim, 0, 1), paused: CFG.pauseDay === d }; }
+// Konsistenz-Regel: Gewinn des besten Tages ≤ X % des Gesamtgewinns. Grundlage: Tagesergebnisse des GANZEN Kontos von der Brücke (ab 1.4),
+// sonst nur die eigenen Bot-Trades. Wie viel darf heute noch dazukommen? heute ≤ X/(100−X) × Gewinn der übrigen Tage.
+function consistency(now = Date.now()) { const c = CFG.propConsist / 100, today = propDayKey(now), days = {};
+  const dp = B.mode === 'mt5' && MT5.dayPnl ? MT5.dayPnl() : null, src = dp ? 'konto' : 'bot';
+  if (dp) Object.assign(days, dp); else for (const h of B.acc().hist || []) { if (!h.close) continue; const k = propDayKey(h.close); days[k] = (days[k] || 0) + (h.pnl || 0); }
+  const vals = Object.entries(days), total = vals.reduce((a, [, v]) => a + v, 0), best = vals.reduce((a, x) => x[1] > a[1] ? x : a, [null, 0]);
+  const todayP = days[today] || 0, others = total - todayP, share = total > 0 && best[1] > 0 ? best[1] / total : null;
+  return { on: true, limit: c, src, days: vals.length, total: U.round(total, 2), best: U.round(best[1], 2), bestDay: best[0], share, ok: share == null || share <= c + 1e-9,
+    today: U.round(todayP, 2), maxToday: others > 0 ? U.round(others * c / (1 - c), 2) : null }; }
+// Challenge-Simulator: alle 6 h aus dem Rückblick (nur mit echten Kursdaten)
+function challengeSim(force = false) { const now = Date.now();
+  if (!force && S.sim && now - S.sim.at < 6 * 3600e3) return S.sim;
+  if (!force && M.status().source !== 'live') return (S.sim = { ok: false, at: now, note: 'nur mit echten Kursdaten (Datenquelle gerade nicht live)' });
+  const trades = [];
+  for (const sym of Object.keys(ST.PLAY)) { const m = S.markets[sym]; if (!m || (B.mode === 'mt5' && !MT5.offered(sym))) continue;
+    try { for (const t of BT.simulate(sym, m.h1, m.s, m.d1)) if (t.t >= now - 730 * 864e5) trades.push({ ...t, sym }); } catch (_) {} }
+  const f = PAPER.eurToCcy(1, CFG.riskCcy), r = CH.run(trades.map(t => ({ t: t.t, R: t.R })), { maxL: CFG.propMaxLoss, dayL: CFG.propDayLoss, share: CFG.propRiskShare, dayKey: propDayKey, minRisk: 1 });
+  S.sim = { ...r, at: now, cur: PAPER.sym$(CFG.riskCcy), syms: [...new Set(trades.map(t => t.sym))], fx: f };
+  if (r.ok && r.best != null && r.best < CFG.riskEur && S.simWarn !== r.best) { S.simWarn = r.best;
+    log(`🧪 Challenge-Simulator: ${CFG.riskEur} ${PAPER.sym$(CFG.riskCcy)} je Trade verletzt die Grenzen zu oft – empfohlen höchstens ${r.best} ${PAPER.sym$(CFG.riskCcy)} (in den Einstellungen änderbar)`, [{ n: 'Time Machine', e: 'Challenge' }], 'cfg'); }
+  return S.sim; }
+const propCtx = eq => { const prop = propState(eq); return { prop, propDay: propDay(eq, prop) }; };
 function ddState(eq) { let dd, ddEur = null;
   if (CFG.riskMode === 'eur') { ddEur = ownBook().ddEur; dd = ddEur / (100 * PAPER.ccyToEur(CFG.riskEur, CFG.riskCcy)); }   // Bot-Budget = 100 × Risiko je Trade (5 € → 500 €)
   else { const acc = B.acc(); let pk = acc.start || eq; for (const [, e] of acc.curve || []) pk = Math.max(pk, e); pk = Math.max(pk, eq); dd = pk > 0 ? Math.max(0, (pk - eq) / pk) : 0; }
@@ -119,7 +155,7 @@ async function analyze(sym, sigIn = null, ctx = null) {
   const plan = H.ausstiegPlan(sym, m, sig, entry), tm = H.timemachine(sym, m, sig, plan, CFG, U.hash(sym + m.h1[i].t));
   if (!hypo && tm.bt && tm.bt.n >= 15) { S.expect = S.expect || {}; S.expect[sym] = tm.bt.avgR; }
   if (!B.acc()) B.load(CFG.startBalance); const acc = B.acc(), prices = priceMap(), eq = B.equity(prices);
-  ctx = ctx || { cfg: CFG, acc, eq, positions: [...acc.pos, ...(acc.pend || [])], open: m.open, broker: brokerOk(), own: ownBook(), prop: propState(eq), ...ddState(eq) };
+  ctx = ctx || { cfg: CFG, acc, eq, positions: [...acc.pos, ...(acc.pend || [])], open: m.open, broker: brokerOk(), own: ownBook(), ...propCtx(eq), ...ddState(eq) };
   ctx = { ...ctx, autoPause: DAILY.pausedUntil(sym), brokerOffers: B.mode === 'mt5' ? MT5.offered(sym) : true };
   // Kurssprung-Pause: bewegte sich der Markt in einer der letzten 2 Stundenkerzen > 3 ATR, 2 h lang keine neuen Einstiege in diesem Markt
   { const b = m.h1, j = H.lastClosed(b); let shock = { on: false, atr: 0, leftMin: 0 };
@@ -159,26 +195,30 @@ async function cycle() {
       if (e.type === 'close') { const h = e.h; log(`${h.sym} ${side(h.dir)} geschlossen · ${h.reason} · ${eur(h.pnl)} (${h.R >= 0 ? '+' : ''}${h.R} R)`, [{ n: 'Ausstieg', e: h.reason }], h.pnl >= 0 ? 'win' : 'loss', h.sym);
         NOTIFY({ id: 'close:' + h.id, kind: 'close', pnl: h.pnl, title: `${h.pnl >= 0 ? '🟢' : '🔴'} ${eur(h.pnl)} · ${h.sym} ${h.dir > 0 ? 'BUY' : 'SELL'}`, body: `Geschlossen · ${h.reason} · ${h.R >= 0 ? '+' : ''}${h.R} R`, symbol: h.sym, side: h.dir > 0 ? 'BUY' : 'SELL' }); }
       if (e.type === 'fill') { log(`${e.p.sym}: ${B.mode === 'mt5' ? 'MT5 hat ausgeführt' : 'Limit-Order ausgeführt'} · ${side(e.p.dir)} ${e.p.lots} @ ${fmt(e.p.sym, e.p.entry)}`, [{ n: 'Broker', e: 'Fill' }], 'open', e.p.sym); NOTIFY({ id: 'open:' + e.p.id, kind: 'open', title: `📈 ${e.p.sym} ${e.p.dir > 0 ? 'BUY' : 'SELL'} ${e.p.lots} @ ${fmt(e.p.sym, e.p.entry)}`, body: `Limit gefüllt · Ziel ${fmt(e.p.sym, e.p.tp)} · Grenze ${fmt(e.p.sym, e.p.sl)}`, symbol: e.p.sym }); }
-      if (e.type === 'reject') DAILY.note('reject', { why: e.error });
-      if (e.type === 'reject') { log(`${e.c.sym}: MT5 hat den Auftrag abgelehnt (${e.c.cmd}) – ${e.error}`, [{ n: 'Broker', e: 'abgelehnt' }], 'skip', e.c.sym); NOTIFY({ id: 'rej:' + e.c.id, kind: 'alert', color: 'red', title: `⚠️ MT5 lehnt ${e.c.sym} ab`, body: e.error }); }
+      if (e.type === 'reject' && e.closed) { DAILY.note('pause', { type: 'closed' });   // Markt beim Broker zu: kein Fehler, 15 Min. warten, keine Push-Mitteilung
+        log(`${e.c.sym}: Markt beim Broker gerade geschlossen / keine Kurse (${e.c.cmd}) – neuer Versuch in 15 Min.`, [{ n: 'Broker', e: 'Markt zu' }], 'info', e.c.sym); }
+      else if (e.type === 'reject') { DAILY.note('reject', { why: e.error }); log(`${e.c.sym}: MT5 hat den Auftrag abgelehnt (${e.c.cmd}) – ${e.error}`, [{ n: 'Broker', e: 'abgelehnt' }], 'skip', e.c.sym);
+        NOTIFY({ id: 'rej:' + e.c.sym + ':' + e.c.cmd + ':' + Math.floor(Date.now() / 36e5), kind: 'alert', color: 'red', title: `⚠️ MT5 lehnt ${e.c.sym} ab`, body: e.error }); }   // höchstens 1 Mitteilung je Markt/Befehl und Stunde
       if (e.type === 'expire') log(`${e.o.sym}: Limit-Order verfallen (Kurs kam nicht zurück)`, [{ n: 'Einstieg', e: 'verfallen' }], 'info', e.o.sym);
     }
     // Scanner + Analyst für alle (Analyst braucht Ausstieg-Management)
     const sc = H.scanner(S.markets, CFG); S.scanner = sc.rows; setH('scanner', sc);
     for (const sym of wl) if (S.markets[sym]) S.analysts[sym] = H.analyst(sym, S.markets[sym]);
     // Ausstieg: offene Trades managen
-    const acts = H.manage(acc.pos, S.markets, S.analysts, CFG, Date.now());
-    for (const a of acts) { if (a.close) { const h = B.close(a.p, S.markets[a.p.sym].price, a.close); log(`${h.sym}: ${a.close} · ${eur(h.pnl)}`, [{ n: 'Ausstieg', e: a.close }], h.pnl >= 0 ? 'win' : 'loss', h.sym);
+    // Wiederholter Ausstieg nach einer Ablehnung wird still erneut gesendet (kein doppelter Eintrag/keine doppelte Mitteilung)
+    const mktZu = sym => (S.markets[sym] && S.markets[sym].open === false) || (B.mode === 'mt5' && MT5.closedFor(sym));
+    const acts = H.manage(acc.pos.filter(p => !mktZu(p.sym)), S.markets, S.analysts, CFG, Date.now());   // geschlossener Markt: Stops/Ausstiege erst, wenn wieder gehandelt wird
+    for (const a of acts) { if (a.close) { const again = a.p.closing === a.close; const h = B.close(a.p, S.markets[a.p.sym].price, a.close); if (again) continue; log(`${h.sym}: ${a.close} · ${eur(h.pnl)}`, [{ n: 'Ausstieg', e: a.close }], h.pnl >= 0 ? 'win' : 'loss', h.sym);
         NOTIFY({ id: 'close:' + h.id, kind: 'close', pnl: h.pnl, title: `${h.pnl >= 0 ? '🟢' : '🔴'} ${eur(h.pnl)} · ${h.sym}`, body: `Geschlossen · ${a.close}`, symbol: h.sym }); }
       else log(a.t, [{ n: 'Ausstieg', e: 'Stop' }], 'info', a.p.sym); }
     if (acts.length) B.save();
     setH('ausstieg', { s: 'done', t: acc.pos.length ? `${acc.pos.length} Trade(s) überwacht${acts.length ? ' · ' + acts.length + ' Anpassung(en)' : ''}` : 'kein offener Trade' });
     // Kandidaten durch die Helfer-Kette
-    const eq = B.mark(prices); propGuard(eq);
+    const eq = B.mark(prices); propGuard(eq); try { challengeSim(); } catch (e) { S.sim = { ok: false, at: Date.now(), note: 'Simulator-Fehler: ' + String(e.message || e).slice(0, 60) }; }
     const cands = (S.inject || sc.cand).slice(0, 4); S.inject = null; let focus = null, best = -1, acted = null;
     for (const c of cands) {
       const m = S.markets[c.sym], key = c.sym + '|' + c.bar + '|' + c.sig.dir;
-      let a; try { a = await analyze(c.sym, c.sig, { cfg: CFG, acc: B.acc(), eq, positions: [...B.acc().pos, ...(B.acc().pend || [])], open: m.open, broker: brokerOk(), own: ownBook(), prop: propState(eq), ...ddState(eq) }); }
+      let a; try { a = await analyze(c.sym, c.sig, { cfg: CFG, acc: B.acc(), eq, positions: [...B.acc().pos, ...(B.acc().pend || [])], open: m.open && !(B.mode === 'mt5' && MT5.closedFor(c.sym)), broker: brokerOk(), own: ownBook(), ...propCtx(eq), ...ddState(eq) }); }
       catch (e) { log(`${c.sym}: Analyse fehlgeschlagen (${String(e.message || e).slice(0, 80)}) – Signal übersprungen`, [], 'skip', c.sym); continue; }   // ein Markt darf den Zyklus nicht anhalten
       if (a.grade > best) { best = a.grade; focus = a; }
       if (S.dup.has(key)) { a.decision = acc.pos.some(p => p.sym === c.sym) ? 'Trade zu diesem Signal läuft bereits' : 'Signal wurde bereits entschieden'; continue; }   // dieses Signal (Kerze) wurde schon entschieden
@@ -222,10 +262,15 @@ async function cycle() {
   finally { S.lastMs = Date.now() - t0; S.last = Date.now(); S.gen = Math.floor(Date.now() / 1000); BUSY = false; }
 }
 // Notbremse: Liegt das Konto weniger als 5 % der Gesamtgrenze über der Untergrenze, alles schließen und Not-Aus setzen (Challenge retten)
-function propGuard(eq) { const pr = propState(eq); S.prop = pr; if (!pr.on || pr.room > .05 * pr.maxL || CFG.kill) return;
+function propGuard(eq) { const pr = propState(eq); S.prop = pr; dayGuard(eq, pr); if (!pr.on || pr.room > .05 * pr.maxL || CFG.kill) return;
   const n = closeAll('Prop-Notbremse: Gesamtlimit fast erreicht').length; CFG.kill = true; CFG.cfgT = Date.now(); persist();
   log(`⛔ Prop-Notbremse: nur noch ${PAPER.eurToCcy(pr.room, CFG.riskCcy).toFixed(0)} ${PAPER.sym$(CFG.riskCcy)} bis zur Gesamtgrenze – ${n} Trade(s) geschlossen, Not-Aus AN`, [{ n: 'Risiko', e: 'Prop' }], 'cfg');
   NOTIFY({ id: 'propstop:' + U.berlin().date, kind: 'alert', color: 'red', title: '⛔ Prop-Notbremse', body: `Gesamtgrenze fast erreicht – alles geschlossen, Not-Aus an. Bitte prüfen.` }); }
+// Tages-Notbremse: weniger als 10 % der Tagesgrenze übrig → alles schließen, bis zum nächsten Handelstag keine neuen Trades
+function dayGuard(eq, pr) { const pd = propDay(eq, pr); S.propDay = pd; if (!pd.on || pd.paused || pd.room > .1 * pd.lim) return;
+  const n = closeAll('Prop-Tagesgrenze fast erreicht').length; CFG.pauseDay = pd.d; CFG.cfgT = Date.now(); persist();
+  log(`⛔ Prop-Tagesgrenze: nur noch ${PAPER.eurToCcy(pd.room, CFG.riskCcy).toFixed(0)} ${PAPER.sym$(CFG.riskCcy)} bis zur Tagesgrenze – ${n} Trade(s) geschlossen, Pause bis zum nächsten Handelstag`, [{ n: 'Risiko', e: 'Prop-Tag' }], 'cfg');
+  NOTIFY({ id: 'propday:' + pd.d, kind: 'alert', color: 'red', title: '⛔ Prop-Tagesgrenze', body: 'Tagesverlust fast am Limit – alles geschlossen, heute keine neuen Trades.' }); }
 // ---------- Alarm-Helfer ----------
 async function alarms(prices, eq) {
   const acc = B.acc(), fired = [];
@@ -264,7 +309,7 @@ function snapshot() {
     pos: acc.pos.map(p => ({ id: p.id, sym: p.sym, dir: p.dir, lots: p.lots, entry: p.entry, sl: p.sl, tp: p.tp, sl0: p.sl0, open: p.open, upnl: p.upnl, last: p.last, by: p.by, be: p.be, dp: I.get(p.sym).dp, R: U.round(p.dir * (p.last - p.entry) / Math.abs(p.entry - p.sl0), 2), meta: p.meta })),
     orders: acc.orders.map(o => ({ id: o.id, sym: o.sym, dir: o.dir, lots: o.lots, limit: o.limit, sl: o.sl, tp: o.tp, expires: o.expires, by: o.by, dp: I.get(o.sym).dp })),
     hist: acc.hist.slice(0, 60).map(h => ({ ...h, dp: I.get(h.sym) ? I.get(h.sym).dp : 2 })),
-    perf: perfCheck(), dd: ddState(eq), prop: (p => p.on ? { ...p, ccy: CFG.riskCcy, cur: PAPER.sym$(CFG.riskCcy), fx: PAPER.eurToCcy(1, CFG.riskCcy) } : p)(propState(eq)), daily: { last: DAILY.reports()[0] || null, paused: DAILY.pauses(), hour: DAILY.REPORT_HOUR }, own: { today: U.round(ob.today, 2), total: U.round(ob.total, 2), realizedLoss: U.round(ob.realizedLoss, 2), openRisk: U.round(ob.openRisk, 2), entriesToday: ob.entriesToday, ddEur: U.round(ob.ddEur, 2), gbk24: U.round(ob.gbk24, 2), open24: U.round(ob.open24, 2), used24: U.round(ob.used24, 2), fx: PAPER.eurToCcy(1, CFG.riskCcy), cur: PAPER.sym$(CFG.riskCcy) },
+    perf: perfCheck(), dd: ddState(eq), prop: (p => p.on ? { ...p, ccy: CFG.riskCcy, cur: PAPER.sym$(CFG.riskCcy), fx: PAPER.eurToCcy(1, CFG.riskCcy), day: propDay(eq, p), consist: consistency(), sim: S.sim || null } : p)(propState(eq)), daily: { last: DAILY.reports()[0] || null, paused: DAILY.pauses(), hour: DAILY.REPORT_HOUR }, own: { today: U.round(ob.today, 2), total: U.round(ob.total, 2), realizedLoss: U.round(ob.realizedLoss, 2), openRisk: U.round(ob.openRisk, 2), entriesToday: ob.entriesToday, ddEur: U.round(ob.ddEur, 2), gbk24: U.round(ob.gbk24, 2), open24: U.round(ob.open24, 2), used24: U.round(ob.used24, 2), fx: PAPER.eurToCcy(1, CFG.riskCcy), cur: PAPER.sym$(CFG.riskCcy) },
     scanner: S.scanner, focus: f, journal: S.journal.slice(0, 60), alarms: ALARMS.filter(a => !a.done), alarmLog: S.alarmLog.slice(0, 20), kongress: { ...K.state(), latest: K.latest(12) } };
 }
 function start({ notify } = {}) {
@@ -278,7 +323,10 @@ function stop() { RUNNING = false; clearTimeout(TIMER); }
 // Einstellungen überleben Server-Neustarts: die Brücke hebt sie auf dem PC auf und schickt sie zurück, wenn der Server frisch gestartet ist
 function restoreCfg(c) { if (!c || typeof c !== 'object' || !(+c.cfgT > (CFG.cfgT || 0))) return;
   const keep = {}; for (const k of Object.keys(DEF)) if (k in c && k !== 'broker') keep[k] = c[k];
-  setConfig(keep); CFG.cfgT = +c.cfgT; persist(); CFG_FROM_FILE = true;
+  setConfig(keep);
+  if (c.propDay && typeof c.propDay.d === 'string' && +c.propDay.ref > 0) CFG.propDay = { d: c.propDay.d.slice(0, 10), key: String(c.propDay.key || ''), ref: +c.propDay.ref };   // Tagesbeginn-Wert der Prop-Tagesgrenze
+  if (typeof c.pauseDay === 'string') CFG.pauseDay = c.pauseDay.slice(0, 10);
+  CFG.cfgT = +c.cfgT; persist(); CFG_FROM_FILE = true;
   log('Einstellungen von der MT5-Brücke wiederhergestellt (Server war neu gestartet)', [{ n: 'Broker', e: 'Einstellungen' }], 'cfg'); }
 const withCfg = r => ({ ...r, cfg: { ...CFG, cfgT: CFG.cfgT || 0 } });
 const mt5Sync = b => { try { restoreCfg(b && b.cfg); } catch (_) {} const r = MT5.sync(b, priceMap());
@@ -299,4 +347,4 @@ async function dailyReport(manual = false) {
   NOTIFY({ id: 'daily:' + rep.date, kind: 'report', color: rep.findings.some(f => f.lvl === 'warn') || rep.actions.length ? 'red' : 'neutral', title: `📋 Tagesbericht ${d}: ${t.closed ? eur(t.pnl) + ' · ' + t.closed + ' Trade(s)' : 'keine Trades'}`, body: String(top).slice(0, 200) });
   return rep; }
 const calHealth = () => { const N = require('./news'), c = N.calendarPause(); return { ok: c.ok, paused: c.paused, next: c.next ? { title: c.next.title, t: new Date(c.next.t).toISOString() } : null, note: c.note }; };
-module.exports = { _prop: propState, _propReset: () => { PROP = { key: null, peak: 0 }; }, _eq24: () => EQ24, _ownBook: ownBook, dailyReport, reports: () => DAILY.reports(), calHealth, mt5Health, mt5Note: o => MT5.note(o), mt5Sync, mt5Poll: () => withCfg(MT5.poll()), _alarms: alarms, start, stop, cycle, snapshot, analyze, setConfig, addAlarm, delAlarm, closeAll, closeOne, resetAccount, cfg: () => CFG, _S: S };
+module.exports = { _propDay: propDay, _consistency: consistency, _sim: challengeSim, _prop: propState, _propReset: () => { PROP = { key: null, peak: 0 }; }, _eq24: () => EQ24, _ownBook: ownBook, dailyReport, reports: () => DAILY.reports(), calHealth, mt5Health, mt5Note: o => MT5.note(o), mt5Sync, mt5Poll: () => withCfg(MT5.poll()), _alarms: alarms, start, stop, cycle, snapshot, analyze, setConfig, addAlarm, delAlarm, closeAll, closeOne, resetAccount, cfg: () => CFG, _S: S };

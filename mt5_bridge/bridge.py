@@ -126,6 +126,14 @@ def err(res):
     return f"retcode {res.retcode}: {res.comment}" if res is not None else f"order_send: {mt5.last_error()}"
 
 
+# Markt beim Broker zu / keine Kurse (Wochenende, Feiertag): kein Fehler – der Server wartet dann 15 Min. mit diesem Symbol
+CLOSED_CODES = (10018, 10021)
+
+
+def fail(c, res):
+    return {"id": c["id"], "ok": False, "error": err(res), "closed": res is not None and res.retcode in CLOSED_CODES}
+
+
 def execute(c, magic):
     sym = c.get("sym")
     name = SYM.get(sym)
@@ -155,10 +163,10 @@ def execute(c, magic):
         req.update({"symbol": name, "volume": vol, "price": price, "sl": sl, "tp": tp, "magic": magic, "comment": c.get("comment", "TS")[:26]})
         chk = mt5.order_check(req)
         if chk is not None and chk.retcode not in (0, mt5.TRADE_RETCODE_DONE):
-            return {"id": c["id"], "ok": False, "error": "Prüfung: " + err(chk)}
+            return {**fail(c, chk), "error": "Prüfung: " + err(chk)}
         res = mt5.order_send(req)
         if not ok(res):
-            return {"id": c["id"], "ok": False, "error": err(res)}
+            return fail(c, res)
         log(f"✔ {sym} {'KAUF' if buy else 'VERKAUF'} {vol} @ {res.price or price}  SL {sl}  TP {tp}  ({c.get('type')})")
         return {"id": c["id"], "ok": True, "ticket": res.order, "volume": vol, "price": res.price or price, "sl": sl, "tp": tp}
     if c["cmd"] == "modify":
@@ -168,7 +176,7 @@ def execute(c, magic):
         info = mt5.symbol_info(pos.symbol)
         res = mt5.order_send({"action": mt5.TRADE_ACTION_SLTP, "position": pos.ticket, "symbol": pos.symbol, "sl": round(c["sl"], info.digits), "tp": pos.tp, "magic": magic})
         if not ok(res):
-            return {"id": c["id"], "ok": False, "error": err(res)}
+            return fail(c, res)
         log(f"↳ {pos.symbol}: Stop → {round(c['sl'], info.digits)}")
         return {"id": c["id"], "ok": True}
     if c["cmd"] == "close":
@@ -181,7 +189,7 @@ def execute(c, magic):
                               "type": mt5.ORDER_TYPE_SELL if buy else mt5.ORDER_TYPE_BUY, "price": tick.bid if buy else tick.ask,
                               "deviation": 30, "magic": magic, "type_filling": filling(info), "comment": "TS close"})
         if not ok(res):
-            return {"id": c["id"], "ok": False, "error": err(res)}
+            return fail(c, res)
         log(f"✖ {pos.symbol} geschlossen ({c.get('reason', '')})")
         return {"id": c["id"], "ok": True}
     if c["cmd"] == "cancel":
@@ -267,15 +275,22 @@ def report(magic, results):
         closed.append({"position": pid, "sym": REV[i.symbol], "dir": 1 if i.type == mt5.DEAL_TYPE_BUY else -1, "volume": i.volume, "entry": i.price, "exit": o.price,
                        "pnl": round(sum(d.profit + d.commission + d.swap + getattr(d, "fee", 0) for d in ds), 2), "time_open": i.time, "time": o.time,
                        "reason": REASON.get(o.reason, "geschlossen"), "magic": magic})
+    # Tagesergebnis des GANZEN Kontos (alle Trades, auch manuelle) je Servertag, 60 Tage – für die Konsistenz-Regel der Prop-Firma
+    daypnl = {}
+    for d in mt5.history_deals_get(int(now - 60 * 86400), int(now + 86400)) or []:
+        if d.type not in (mt5.DEAL_TYPE_BUY, mt5.DEAL_TYPE_SELL):
+            continue
+        k = time.strftime("%Y-%m-%d", time.gmtime(d.time))
+        daypnl[k] = round(daypnl.get(k, 0) + d.profit + d.commission + d.swap + getattr(d, "fee", 0), 2)
     prices = {}
     for o, n in SYM.items():
         t = mt5.symbol_info_tick(n)
         if t and t.bid > 0 and t.ask > 0:
             prices[o] = (t.bid + t.ask) / 2
-    return {"account": acc, "positions": pos, "orders": ords, "closed": closed, "prices": prices, "results": results, "peak": peak_of(a), "cfg": cfg_load()}
+    return {"account": acc, "positions": pos, "orders": ords, "closed": closed, "prices": prices, "results": results, "peak": peak_of(a), "cfg": cfg_load(), "daypnl": daypnl}
 
 
-VERSION = "1.3"
+VERSION = "1.4"
 
 
 def hint(code):

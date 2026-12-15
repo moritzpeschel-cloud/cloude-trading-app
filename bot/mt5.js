@@ -18,6 +18,10 @@ const connected = () => !!S && Date.now() - S.lastSync < STALE;
 const ccyRate = () => { const c = S.account && S.account.currency; return !c || c === 'EUR' ? 1 : c === 'USD' ? EURUSD : 1; };   // Kontowährung -> EUR
 const toAcc = eur => eur * ccyRate(), toEur = v => v / ccyRate();
 const off = sym => S.offset[sym] || 0;
+// Markt beim Broker zu / keine Kurse (z. B. Wochenende, Feiertag): MT5 lehnt mit 10018/10021 ab. Dann 15 Min. nichts mehr für
+// dieses Symbol senden – sonst schickt der Bot jede Minute dieselbe Stop-Änderung und jede Ablehnung wird zur Push-Mitteilung.
+const CLOSED_RE = /retcode (10018|10021)\b|market closed|no prices|no quotes|markt geschlossen|kein kurs/i, CLOSED_MS = 15 * 60e3;
+const closedFor = sym => !!(S && S.closedUntil && S.closedUntil[sym] > Date.now());
 const BOOT = Date.now().toString(36);   // Befehls-IDs eindeutig über Server-Neustarts (Brücke merkt sich erledigte IDs 15 Min.)
 const cmd = c => { c.id = 'c' + BOOT + '-' + (S.seq++); c.t = Date.now(); S.queue.push(c); save(); return c; };
 // Order-Kommentar trägt Strategie, Risiko (€) und Stop-Abstand – so kennt der Bot seine MT5-Trades auch nach einem Server-Neustart
@@ -37,13 +41,13 @@ function placeLimit({ sym, dir, limit, sl, tp, by, plan, meta, riskEur, ttl = 6 
   return { id: c.id, sym, dir, limit, sl, tp, queued: true };
 }
 function close(p, mid, reason) {
-  if (!S.queue.some(c => c.cmd === 'close' && c.ticket === p.id)) cmd({ cmd: 'close', ticket: p.id, sym: p.sym, reason });
+  if (!closedFor(p.sym) && !S.queue.some(c => c.cmd === 'close' && c.ticket === p.id)) cmd({ cmd: 'close', ticket: p.id, sym: p.sym, reason });
   p.closing = reason;
   return { id: p.id, sym: p.sym, dir: p.dir, lots: p.lots, entry: p.entry, exit: mid, pnl: U.round(p.upnl || 0, 2), R: p.riskEur ? U.round((p.upnl || 0) / p.riskEur, 2) : 0, reason: reason + ' (an MT5 gesendet)', by: p.by };
 }
 function cancel(o) { if (!S.queue.some(c => c.cmd === 'cancel' && c.order === o.id)) cmd({ cmd: 'cancel', order: o.id, sym: o.sym }); }
 // Ausstieg-Helfer verschiebt p.sl -> als SLTP-Änderung an MT5
-function syncSl() { for (const p of S.positions) { if (p.closing) continue; const want = p.sl + off(p.sym), have = p._brokerSl;
+function syncSl() { for (const p of S.positions) { if (p.closing || closedFor(p.sym)) continue; const want = p.sl + off(p.sym), have = p._brokerSl;
   const tick = (I.get(p.sym) || {}).spread || 0; if (have == null || Math.abs(want - have) > tick * .5) { if (!S.queue.some(c => c.cmd === 'modify' && c.ticket === p.id && Math.abs(c.sl - want) < 1e-9)) { cmd({ cmd: 'modify', ticket: p.id, sym: p.sym, sl: want }); p._brokerSl = want; } } } }
 function tick(prices) {
   if (!S) return []; for (const p of S.positions) if (prices[p.sym] != null) p.last = prices[p.sym];
@@ -72,13 +76,17 @@ function sync(b, ourPrices = {}) {
   if (ourPrices.EURUSD) EURUSD = ourPrices.EURUSD;
   // Prop-Gesamtlimit (nachziehend): Höchststand des Kontos in Kontowährung. Die Brücke merkt ihn sich auf dem PC (überlebt Server-Neustarts).
   S.peakAcc = Math.max(S.peakAcc || 0, +b.peak || 0, S.account.equity, S.account.balance);
+  // Tagesergebnisse des ganzen Kontos (Brücke ab 1.4) – für die Konsistenz-Regel
+  if (b.daypnl && typeof b.daypnl === 'object') S.dayPnl = Object.fromEntries(Object.entries(b.daypnl).filter(([k, v]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && isFinite(+v)).slice(-120).map(([k, v]) => [k, +v]));
   if (b.prices && Object.keys(b.prices).length) S.brokerSyms = Object.keys(b.prices).sort();   // Märkte, die der Broker tatsächlich anbietet (Brücke liefert Kurse)
   // Versatz Broker-Kurs vs. Bot-Kurs je Symbol (geglättet)
   for (const [sym, px] of Object.entries(b.prices || {})) { const o = ourPrices[sym]; if (!(px > 0) || !(o > 0)) continue; const d = px - o; if (Math.abs(d) / o > .05) continue; S.offset[sym] = S.offset[sym] == null ? d : S.offset[sym] * .8 + d * .2; }
   // Ergebnisse der Befehle
   for (const r of b.results || []) { const c = S.queue.find(x => x.id === r.id); S.queue = S.queue.filter(x => x.id !== r.id); if (!c) continue;
     if (c.cmd === 'open' && r.ok && r.ticket) { const m = S.meta[c.id] || {}; S.meta['t' + r.ticket] = { ...m, open: now, comment: c.comment }; delete S.meta[c.id]; if (c.type === 'market') S.events.push({ type: 'fill', p: { id: r.ticket, sym: c.sym, dir: c.dir, lots: r.volume, entry: r.price - off(c.sym), sl: r.sl - off(c.sym), tp: r.tp - off(c.sym) } }); }
-    else if (!r.ok) S.events.push({ type: 'reject', c, error: String(r.error || 'Fehler').slice(0, 140) }); }
+    else if (!r.ok) { const error = String(r.error || 'Fehler').slice(0, 140), closed = !!r.closed || CLOSED_RE.test(error);
+      if (closed) { S.closedUntil = S.closedUntil || {}; S.closedUntil[c.sym] = now + CLOSED_MS; S.queue = S.queue.filter(x => x.sym !== c.sym || x.cmd === 'open'); }
+      S.events.push({ type: 'reject', c, error, closed }); } }
   // MT5 meldet Zeiten in SERVERZEIT (z. B. MetaQuotes-Demo UTC+2/+3). Versatz selbst messen: Zeit der Position minus unsere
   // Bestätigungszeit der Order (meta.open), auf volle Stunden gerundet. Bis zur ersten Messung: MT5_SERVER_UTC_OFFSET_H (Standard 2).
   for (const x of b.positions || []) { const m = S.meta['t' + x.ticket]; if (m && m.open && x.time) { const d = Math.round((x.time * 1000 - m.open) / 3600e3); if (Math.abs(d) <= 14) S.srvOffH = d; } }
@@ -100,9 +108,10 @@ function sync(b, ourPrices = {}) {
     S.hist.unshift(rec); S.hist = S.hist.slice(0, 500); delete S.meta['t' + h.position]; if (!quiet) S.events.push({ type: 'close', h: rec }); }
   save(); return { ok: true, ...poll() };
 }
+const dayPnl = () => S && S.dayPnl ? Object.fromEntries(Object.entries(S.dayPnl).map(([k, v]) => [k, toEur(v)])) : null;
 const peakEur = () => S && S.peakAcc ? toEur(S.peakAcc) : 0;
 const ensure = () => { if (!S) load(); };
 const offered = sym => !S || !S.brokerSyms || S.brokerSyms.includes(sym);
 const status = () => S ? { brokerSyms: S.brokerSyms || null, srvOffH: S.srvOffH ?? null, diag: { ...DIAG }, connected: connected(), lastSync: S.lastSync || null, account: S.account, blocked: S.blocked || null, queue: S.queue.length, magic: MAGIC, offset: Object.fromEntries(Object.entries(S.offset).map(([k, v]) => [k, U.round(v, 5)])) } : { connected: false };
 module.exports = { mode: 'mt5', load, save, reset() { throw new Error('MT5-Konto kann nicht zurückgesetzt werden – im Demo-Konto beim Broker zurücksetzen'); }, open, placeLimit, close, tick, equity, mark, stats, acc,
-  setFx: p => { if (p > .5 && p < 2) EURUSD = p; }, toEur: require('./broker').toEur, poll, sync, status, connected, cancel, note, offered, peakEur, MAGIC, _S: () => S };
+  setFx: p => { if (p > .5 && p < 2) EURUSD = p; }, toEur: require('./broker').toEur, poll, sync, status, connected, cancel, note, offered, peakEur, closedFor, CLOSED_RE, dayPnl, MAGIC, _S: () => S };

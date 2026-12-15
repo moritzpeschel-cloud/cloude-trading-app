@@ -49,6 +49,9 @@ let PX = {}; const bridge = (extra = {}) => execFileSync('python3', [path.join(_
     const bc = JSON.parse(fs.readFileSync(STATE + '.cfg', 'utf8')); assert.ok(bc.cfgT > 0 && bc.propMaxLoss === 600, 'Brücke hebt die Bot-Einstellungen auf');
     const pk = JSON.parse(fs.readFileSync(STATE + '.peak', 'utf8')); assert.ok(Object.values(pk)[0] > 0, 'Höchststand je Login gespeichert');
     assert.ok(s.prop && s.prop.on && s.prop.peak > 0 && s.prop.floor < s.prop.peak, 'Prop-Gesamtlimit im Snapshot');
+    assert.equal(s.prop.consist.src, 'konto', 'Brücke 1.4 meldet Tagesergebnisse des ganzen Kontos'); assert.ok(s.prop.consist.days >= 1 && s.prop.consist.total !== 0, 'Konsistenz aus Kontodaten: ' + JSON.stringify(s.prop.consist));
+    assert.ok(s.prop.day && s.prop.day.on && s.prop.day.ref > 0, 'Prop-Tagesgrenze im Snapshot');
+    const bc2 = JSON.parse(fs.readFileSync(STATE + '.cfg', 'utf8')); assert.ok(bc2.propDay && bc2.propDay.ref > 0, 'Tagesbeginn-Wert liegt auch auf dem PC (überlebt Neustarts)');
     console.log('mt5-brücke: alle Tests bestanden');
   } catch (e) { console.error('FEHLER', e.message, (e.stack || '').split('\n').find(l => /test_mt5/.test(l))); process.exitCode = 1; } finally { srv.kill(); process.exit(); }
 })();

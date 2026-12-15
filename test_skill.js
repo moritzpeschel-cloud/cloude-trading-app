@@ -169,5 +169,48 @@ const U = require('./bot/util'), T = require('./bot/ta'), MC = require('./bot/mo
     assert.equal(E.cfg().riskEur, 77, 'Einstellung von der Brücke wiederhergestellt'); assert.ok(E.cfg().kill, 'Not-Aus überlebt Neustart'); assert.ok(res.cfg && res.cfg.cfgT > 0, 'Server schickt Einstellungen an die Brücke');
     E.mt5Sync({ account: acctR, positions: [], orders: [], closed: [], prices: {}, cfg: { ...E.cfg(), riskEur: 11, cfgT: 1 } }); assert.equal(E.cfg().riskEur, 77, 'ältere Fassung wird ignoriert');
     E.setConfig({ riskEur: r0, kill: false, broker: 'paper' }); }
+  // Prop-Tagesgrenze (3 % = 300 $ vom Tagesbeginn): Budget kürzt auf den freien Tages-Spielraum, Risiko stoppt, Tagespause
+  { const C1 = E.cfg(), $ = v => B.ccyToEur(v, 'USD'); assert.equal(C1.propDayLoss, 300, 'Tagesgrenze 300 $'); assert.equal(C1.propConsist, 20, 'Konsistenz 20 %');
+    const P = room => { const maxL = $(600), buf = .1 * maxL, free = Math.max(0, room - buf); return { on: true, room, open: 0, buf, free, cap: .25 * free, maxL }; };
+    const PD = (room, open = 0, paused = false) => ({ on: true, d: 'x', lim: $(300), room, open, buf: $(30), free: Math.max(0, room - open - $(30)), paused });
+    const bt = { bt: { winrate: .3, avgW: 3, avgL: 1 } };
+    const bD = H2.budget('ETHUSD', { risk: 32, entry: 1766 }, bt, { cfg: C1, eq: 1e5, prop: P($(600)), propDay: PD($(100)) });
+    assert.ok(bD.riskEur <= $(70) + 1e-6, 'Budget höchstens freier Tages-Spielraum (100 − 30 Puffer = 70 $): ' + bD.riskEur);
+    const rk = (pd, nr) => H2.risiko(...okArgs, { ...base, cfg: { ...C0, kill: false }, own: { realizedLoss: 0, openRisk: 0, entriesToday: 0, symsToday: [] }, newRisk: nr, prop: P($(600)), propDay: pd });
+    assert.ok(rk(PD($(300)), $(100)).ok, 'Tag frisch → erlaubt');
+    assert.ok(rk(PD($(60)), $(50)).checks.some(c => c.name === 'Prop-Tagesgrenze' && !c.ok), 'nur 30 $ frei → Stopp');
+    assert.ok(rk(PD($(300), 0, true), $(10)).checks.some(c => c.name === 'Prop-Tagespause' && !c.ok), 'Tagespause → Stopp');
+    // Engine: Tageswert wird gesetzt; Tages-Notbremse schließt alles und pausiert bis morgen
+    const eq0 = E.snapshot().acc.equity, pr0 = E._prop(eq0), d0 = E._propDay(eq0, pr0);
+    assert.ok(d0.on && Math.abs(d0.floor - (d0.ref - $(300))) < 1e-6, 'Tages-Untergrenze = Tagesbeginn − 300 $');
+    E.cfg().propDay.ref = eq0 + $(290); E._S.prop = null; await E.cycle(); const s2 = E.snapshot();
+    assert.ok(s2.prop.day && s2.prop.day.paused, 'Tages-Notbremse: Pause gesetzt'); assert.ok(sent.some(x => /^propday:/.test(x.id)), 'Push bei Tages-Notbremse');
+    assert.ok(s2.journal.some(j => /Prop-Tagesgrenze/.test(j.text)));
+    delete E.cfg().propDay; delete E.cfg().pauseDay; }
+  // Konsistenz-Regel: bester Tag ≤ 20 % des Gesamtgewinns; wie viel heute noch dazukommen darf
+  { const acc = B.acc(), h0 = acc.hist; const dk = t => U.berlin(t).date, now = Date.now();
+    acc.hist = [1, 2, 3, 4].map(i => ({ sym: 'XAUUSD', close: now - i * 864e5, pnl: 100 })).concat([{ sym: 'XAUUSD', close: now - 5 * 864e5, pnl: 200 }]);
+    const c = E._consistency(now); assert.equal(c.total, 600); assert.equal(c.best, 200); assert.ok(Math.abs(c.share - 1 / 3) < 1e-9 && !c.ok, 'bester Tag 33 % > 20 % → Verstoß');
+    assert.equal(c.maxToday, 150, 'heute höchstens 600 / 4 = 150 $'); acc.hist.push({ sym: 'XAUUSD', close: now - 6 * 864e5, pnl: 400 });
+    assert.ok(!E._consistency(now).ok); acc.hist = h0; void dk; }
+  // Markt beim Broker zu (10018/10021): kein Spam – 15 Min. Ruhe für das Symbol, keine roten Push-Mitteilungen, kein Schließen-Befehl
+  { E.setConfig({ broker: 'mt5' }); const S5 = MT._S(); Object.assign(S5, { queue: [], positions: [], orders: [], hist: [], closedUntil: {}, events: [] });
+    const acctR = { login: 5, server: 'x', currency: 'USD', balance: 1e4, equity: 1e4, trade_mode: 'DEMO' };
+    S5.queue.push({ id: 'cX', cmd: 'modify', ticket: 9, sym: 'XAUUSD', sl: 1, t: Date.now() }, { id: 'cY', cmd: 'modify', ticket: 8, sym: 'US500', sl: 1, t: Date.now() });
+    MT.sync({ account: acctR, positions: [], orders: [], closed: [], prices: {}, results: [{ id: 'cX', ok: false, error: 'retcode 10021: No prices' }, { id: 'cY', ok: false, error: 'retcode 10019: No money' }] });
+    assert.ok(MT.closedFor('XAUUSD') && !MT.closedFor('US500'), 'nur 10021 gilt als „Markt zu“');
+    const n0 = S5.queue.length; MT.close({ id: 9, sym: 'XAUUSD', upnl: 0 }, 1, 'Zeit'); assert.equal(S5.queue.length, n0, 'kein Schließen-Befehl bei geschlossenem Markt');
+    const nPush = sent.length; await E.cycle(); const s3 = E.snapshot(), pushed = sent.slice(nPush);
+    assert.ok(!pushed.some(x => /^rej:XAUUSD/.test(x.id)), 'keine Push-Mitteilung für „Markt zu“'); assert.ok(pushed.some(x => /^rej:US500/.test(x.id)), 'echte Ablehnung meldet sich weiter');
+    assert.ok(s3.journal.some(j => /XAUUSD: Markt beim Broker gerade geschlossen/.test(j.text)));
+    S5.closedUntil = {}; S5.queue = []; E.setConfig({ broker: 'paper' }); }
+  // Challenge-Simulator: Verletzungsquote steigt mit dem Risiko; Empfehlung bleibt unter der Grenze
+  { const CHs = require('./bot/challenge'), rr = U.rng(11), t0 = Date.UTC(2025, 0, 1), tr = [];
+    for (let i = 0; i < 700; i++) tr.push({ t: t0 + i * 864e5 * .9, R: rr() < .32 ? 2.6 : -1 });
+    const res = CHs.run(tr); assert.ok(res.ok && res.rows.length === 6, 'Simulator läuft');
+    assert.ok(res.rows[0].failRate <= res.rows[5].failRate, 'mehr Risiko → öfter verletzt');
+    if (res.best != null) assert.ok(res.rows.find(x => x.risk === res.best).failRate <= .1, 'Empfehlung ≤ 10 % Verletzungen');
+    assert.ok(!CHs.run(tr.slice(0, 10)).ok, 'zu wenig Trades → keine Aussage');
+    const sim = E._sim(true); assert.ok(sim.ok || sim.note, 'Simulator in der Engine'); assert.equal(E._sim().at, sim.at, 'Ergebnis wird 6 h zwischengespeichert'); }
   console.log('trader-skill: alle Tests bestanden'); process.exit(0);
 })().catch(e => { console.error('FEHLER', e); process.exit(1); });
