@@ -53,3 +53,7 @@ def positions_get(ticket=None):
     return tuple(N(**x, price_current=_mid(x["symbol"]), profit=_profit(x), swap=0) for x in L)
 def orders_get(): return tuple(N(**o) for o in _l()["ord"])
 def history_deals_get(a, b): return tuple(N(**d) for d in _l()["deals"])
+TIMEFRAME_H1, TIMEFRAME_D1 = 16385, 16408
+def copy_rates_from_pos(n, tf, start, count):
+    step = 3600 if tf == TIMEFRAME_H1 else 86400; now = int(time.time()) // step * step; m = _mid(n); k = min(count, 400)
+    return [dict(time=now - (k - 1 - i) * step, open=m, high=m * 1.001, low=m * 0.999, close=m, tick_volume=10) for i in range(k)]

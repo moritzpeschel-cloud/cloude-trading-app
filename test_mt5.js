@@ -5,7 +5,7 @@ const FAKE = path.join(__dirname, 'mt5_bridge/test_fake');
 try { execFileSync('python3', ['--version']); } catch (_) { console.log('mt5-brücke: übersprungen (python3 fehlt)'); process.exit(0); }
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-mt5-')), PORT = 3997, B = `http://127.0.0.1:${PORT}`, TOK = 'mt5-test';
 const STATE = path.join(TMP, 'fake_state.json');
-const srv = spawn(process.execPath, ['-e', `process.chdir(${JSON.stringify(__dirname)});require('./server.js');const E=require('./bot/engine');global.E=E;
+const srv = spawn(process.execPath, ['-e', `process.chdir(${JSON.stringify(__dirname)});const MK=require('./bot/market'),L0=MK.load;MK.load=async(...a)=>{const c=await L0(...a);c.src='live';return c;};require('./server.js');const E=require('./bot/engine');global.E=E;
  require('http').createServer(async(q,r)=>{const b=[];q.on('data',c=>b.push(c));q.on('end',async()=>{const j=JSON.parse(Buffer.concat(b)+''||'{}');
   if(q.url==='/inject'){const m=E._S.markets[j.sym];E._S.inject=[{sym:j.sym,bar:Date.now(),sig:{dir:j.dir,setup:'Trend-Rücksetzer',q:.85}}];E.setConfig({minEV:-1,minScore:.3});await E.cycle();E.setConfig({minScore:.99});}
   if(q.url==='/cycle')await E.cycle(); if(q.url==='/manage'){const p=E._S&&require('./bot/mt5').acc().pos[0];p.sl=p.entry;require('./bot/mt5').save();}
@@ -51,6 +51,9 @@ let PX = {}; const bridge = (extra = {}) => execFileSync('python3', [path.join(_
     assert.ok(s.prop && s.prop.on && s.prop.peak > 0 && s.prop.floor < s.prop.peak, 'Prop-Gesamtlimit im Snapshot');
     assert.equal(s.prop.consist.src, 'konto', 'Brücke 1.4 meldet Tagesergebnisse des ganzen Kontos'); assert.ok(s.prop.consist.days >= 1 && s.prop.consist.total !== 0, 'Konsistenz aus Kontodaten: ' + JSON.stringify(s.prop.consist));
     assert.ok(s.prop.day && s.prop.day.on && s.prop.day.ref > 0, 'Prop-Tagesgrenze im Snapshot');
+    // Broker-Kursdaten (Brücke 1.5): lange Historie je Markt in eigener Anfrage, danach nur die letzten Kerzen
+    const fd = s.broker.mt5.feed || {}, full = Object.values(fd).filter(f => f.h1 >= 220 && f.d1 >= 30).length;
+    assert.ok(full >= 3, 'Kurshistorie vom Broker angekommen: ' + JSON.stringify(fd));
     const bc2 = JSON.parse(fs.readFileSync(STATE + '.cfg', 'utf8')); assert.ok(bc2.propDay && bc2.propDay.ref > 0, 'Tagesbeginn-Wert liegt auch auf dem PC (überlebt Neustarts)');
     console.log('mt5-brücke: alle Tests bestanden');
   } catch (e) { console.error('FEHLER', e.message, (e.stack || '').split('\n').find(l => /test_mt5/.test(l))); process.exitCode = 1; } finally { srv.kill(); process.exit(); }

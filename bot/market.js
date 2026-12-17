@@ -81,9 +81,15 @@ async function probe() {
   catch (e) { lastError = String(e.message || e).slice(0, 60); SOURCE = MODE_ENV === 'live' ? 'live' : 'sim'; }
   return SOURCE;
 }
+// Ersatzquelle Broker (MT5-Brücke ab 1.5): liefert Yahoo nicht, nimmt der Bot die Kerzen des Brokers statt des Simulators.
+// Im erzwungenen Simulator-Modus (DATA_SOURCE=sim, Tests) nur mit BROKER_FEED=1.
+let FEED = null, feedUsed = 0;
+const setFeed = fn => { FEED = typeof fn === 'function' ? fn : null; };
+const feedOk = () => FEED && (MODE_ENV !== 'sim' || process.env.BROKER_FEED === '1');
 async function load(sym, now = Date.now()) {
   if (SOURCE === 'probe' || (SOURCE === 'sim' && MODE_ENV === 'auto' && now - lastProbe > 30 * 60e3)) await probe();
   const inst = I.get(sym);
+  if (SOURCE === 'sim' && feedOk()) { const f = FEED(sym, now); if (f) { markLive(f.h1, H, now); const c = { ...f, t: now, mt: f.h1[f.h1.length - 1].t, open: isOpen(inst, now), src: 'mt5' }; cache.set(sym, c); feedUsed = now; return c; } }
   if (SOURCE === 'sim') { const h1 = simulate(sym, now); const c = { h1, d1: toDaily(simState.get(sym).bars), price: h1[h1.length - 1].c, t: now, mt: h1[h1.length - 1].t, src: 'sim', open: isOpen(inst, now) }; cache.set(sym, c); return c; }
   let c = cache.get(sym);
   if (!c || c.src !== 'live') c = { h1: [], d1: [], price: null, t: 0, src: 'live', fetchedH1: 0, fetchedD1: 0 };
@@ -103,5 +109,5 @@ async function load(sym, now = Date.now()) {
 // Laufende (unfertige) Kerze markieren: Yahoo liefert die aktuelle Stunde mit – sie darf weder Signale noch Trailing auslösen,
 // sonst handelt live etwas anderes als getestet (Signale auf halben Kerzen, Stop nach Zwischenkursen).
 function markLive(bars, stepMs, now = Date.now()) { const L = bars[bars.length - 1]; if (L) { if (L.t + stepMs > now) L.live = true; else delete L.live; } return bars; }
-const status = () => ({ source: SOURCE === 'probe' ? 'startet' : SOURCE, error: lastError, forced: MODE_ENV !== 'auto' });
-module.exports = { markLive, load, isOpen, simulate, toDaily, status, probe, get, _setSource: s => { SOURCE = s; } };
+const status = () => ({ source: SOURCE === 'probe' ? 'startet' : SOURCE, broker: SOURCE === 'sim' && Date.now() - feedUsed < 5 * 60e3, error: lastError, forced: MODE_ENV !== 'auto' });
+module.exports = { setFeed, markLive, load, isOpen, simulate, toDaily, status, probe, get, _setSource: s => { SOURCE = s; } };

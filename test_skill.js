@@ -212,5 +212,25 @@ const U = require('./bot/util'), T = require('./bot/ta'), MC = require('./bot/mo
     if (res.best != null) assert.ok(res.rows.find(x => x.risk === res.best).failRate <= .1, 'Empfehlung ≤ 10 % Verletzungen');
     assert.ok(!CHs.run(tr.slice(0, 10)).ok, 'zu wenig Trades → keine Aussage');
     const sim = E._sim(true); assert.ok(sim.ok || sim.note, 'Simulator in der Engine'); assert.equal(E._sim().at, sim.at, 'Ergebnis wird 6 h zwischengespeichert'); }
+  // Schutz: im MT5-Modus nie mit simulierten Kursen handeln; RSI-2 nicht mit Broker-Tageskerzen
+  { const ctxS = { ...base, cfg: { ...C0, kill: false }, own: { realizedLoss: 0, openRisk: 0, entriesToday: 0, symsToday: [] }, newRisk: 1 };
+    assert.ok(H2.risiko(...okArgs, { ...ctxS, mt5: true, src: 'sim' }).checks.some(c => c.name === 'Echte Kursdaten' && !c.ok), 'MT5 + Simulator → Stopp');
+    assert.ok(!H2.risiko(...okArgs, { ...ctxS, mt5: false, src: 'sim' }).checks.some(c => c.name === 'Echte Kursdaten'), 'Paper darf mit Simulator üben');
+    assert.ok(H2.risiko('US500', { dir: 1, tf: '1d' }, { risk: 32 }, { adj: { evR: .3 }, edge: .3, bt: { n: 30 } }, { bias: .5 }, {}, { ...ctxS, mt5: true, src: 'mt5' }).checks.some(c => c.name === 'Getestete Datenbasis' && !c.ok), 'RSI-2 nicht mit Broker-Tageskerzen');
+    // Engine: MT5-Modus mit Simulator-Kursen → offene Position wird NICHT nachgezogen/geschlossen
+    E.setConfig({ broker: 'mt5' }); const S6 = MT._S(); Object.assign(S6, { queue: [], orders: [], closedUntil: {}, events: [] });
+    const pz = { id: 77, sym: 'XAUUSD', dir: 1, lots: .1, entry: 100, sl: 1, sl0: 1, open: Date.now() - 400 * 3600e3, last: 100, upnl: 0, riskEur: 50, _brokerSl: 1 };
+    S6.positions = [pz]; S6.lastSync = Date.now(); S6.account = { login: 5, currency: 'USD', balance: 1e4, equity: 1e4 };
+    await E.cycle(); assert.ok(!S6.queue.some(c => c.ticket === 77), 'keine Befehle für Position bei simulierten Kursen: ' + JSON.stringify(S6.queue));
+    S6.positions = []; S6.queue = []; E.setConfig({ broker: 'paper' }); }
+  // Ersatzquelle Broker-Kerzen: liefert Yahoo nicht, nimmt der Bot die MT5-Kerzen (Stunden: Serverzeit → UTC)
+  { const S7 = MT._S(); S7.srvOffH = 2; const now = Date.now(), h0 = Math.floor(now / 3600e3) * 3600e3;
+    const h1 = Array.from({ length: 300 }, (_, i) => { const t = (h0 - (299 - i) * 3600e3) / 1000 + 7200; return [t, 100 + i * .1, 100.5 + i * .1, 99.5 + i * .1, 100.2 + i * .1, 5]; });
+    const d1 = Array.from({ length: 60 }, (_, i) => [Math.floor((now - (59 - i) * 864e5) / 864e5) * 86400, 100, 101, 99, 100 + i * .1, 50]);
+    assert.equal(MT.bars({ XAUUSD: { h1, d1 } }).n, 1); S7.lastPx = { XAUUSD: 130.1 };
+    process.env.BROKER_FEED = '1'; const c = await M.load('XAUUSD'); delete process.env.BROKER_FEED;
+    assert.equal(c.src, 'mt5', 'Broker-Kerzen genutzt'); assert.equal(c.price, 130.1); assert.equal(c.h1[c.h1.length - 1].t, h0, 'Serverzeit → UTC umgerechnet');
+    assert.ok(M.status().broker, 'Status zeigt Broker-Kurse');
+    const feedFull = MT.poll().feed; assert.ok(!feedFull.full.includes('XAUUSD'), 'volle Historie nicht erneut angefordert'); }
   console.log('trader-skill: alle Tests bestanden'); process.exit(0);
 })().catch(e => { console.error('FEHLER', e); process.exit(1); });

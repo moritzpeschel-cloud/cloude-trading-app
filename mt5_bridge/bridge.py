@@ -249,6 +249,58 @@ def cfg_keep(c):
         log(f"Einstellungen nicht gespeichert: {e}")
 
 
+# Kursdaten vom Broker (ab 1.5): Ersatz, wenn der Server bei Yahoo keine Kurse bekommt. Lange Historie nur auf Anforderung
+# („full“), sonst höchstens 1× pro Minute die letzten Kerzen. Format je Kerze: [Zeit (Serverzeit, s), open, high, low, close, volumen]
+FEED = {"want": [], "full": []}
+BARS_AT = [0.0]
+
+
+def bars_part(name, tf, n):
+    try:
+        r = mt5.copy_rates_from_pos(name, tf, 0, n)
+        info = mt5.symbol_info(name)
+    except Exception:
+        return []
+    if r is None:
+        return []
+    d = info.digits if info is not None else 5
+    return [[int(x["time"]), round(float(x["open"]), d), round(float(x["high"]), d), round(float(x["low"]), d), round(float(x["close"]), d), int(x["tick_volume"])] for x in r]
+
+
+def bars_report():
+    """Die letzten Kerzen aller Märkte, höchstens 1× pro Minute (klein, läuft mit der normalen Meldung)."""
+    if time.time() - BARS_AT[0] < 60:
+        return None
+    BARS_AT[0] = time.time()
+    out = {}
+    for o in FEED.get("want") or []:
+        n = SYM.get(o)
+        if n and o not in (FEED.get("full") or []):
+            out[o] = {"h1": bars_part(n, mt5.TIMEFRAME_H1, 6), "d1": bars_part(n, mt5.TIMEFRAME_D1, 3)}
+    return out or None
+
+
+def bars_full():
+    """Lange Historie für EINEN Markt je Durchlauf, eigene Anfrage – ein Fehler hier stört das Handeln nicht."""
+    todo = [o for o in FEED.get("full") or [] if SYM.get(o)]
+    if not todo:
+        return
+    o = todo[0]
+    try:
+        n = SYM[o]
+        http("/api/mt5/bars", {o: {"h1": bars_part(n, mt5.TIMEFRAME_H1, 12000), "d1": bars_part(n, mt5.TIMEFRAME_D1, 1300)}})
+        FEED["full"] = [x for x in FEED["full"] if x != o]
+        log(f"Kurshistorie {o} an den Server geschickt")
+    except Exception as e:
+        log(f"Kurshistorie {o} nicht gesendet ({e}) – neuer Versuch später")
+
+
+def feed_keep(r):
+    if isinstance(r, dict) and isinstance(r.get("feed"), dict):
+        FEED["want"] = [str(x) for x in r["feed"].get("want") or []][:30]
+        FEED["full"] = [str(x) for x in r["feed"].get("full") or []][:30]
+
+
 def report(magic, results):
     a = mt5.account_info()
     acc = {"login": a.login, "server": a.server, "company": a.company, "currency": a.currency, "balance": a.balance, "equity": a.equity,
@@ -287,10 +339,10 @@ def report(magic, results):
         t = mt5.symbol_info_tick(n)
         if t and t.bid > 0 and t.ask > 0:
             prices[o] = (t.bid + t.ask) / 2
-    return {"account": acc, "positions": pos, "orders": ords, "closed": closed, "prices": prices, "results": results, "peak": peak_of(a), "cfg": cfg_load(), "daypnl": daypnl}
+    return {"account": acc, "positions": pos, "orders": ords, "closed": closed, "prices": prices, "results": results, "peak": peak_of(a), "cfg": cfg_load(), "daypnl": daypnl, "bars": bars_report()}
 
 
-VERSION = "1.4"
+VERSION = "1.5"
 
 
 def hint(code):
@@ -370,6 +422,7 @@ def main():
     resolve(first.get("watch", list(ALIASES)))
     results, done, fails = [], {}, 0
     cfg_keep(first.get("cfg"))
+    feed_keep(first)
     cmds = first.get("cmds", [])
     while True:
         try:
@@ -389,6 +442,8 @@ def main():
             if fails:
                 log("✅ Wieder mit dem Server verbunden.")
             cfg_keep(resp.get("cfg"))
+            feed_keep(resp)
+            bars_full()
             results, cmds, fails = [], resp.get("cmds", []), 0
             done = {k: v for k, v in done.items() if time.time() - v < 900}
         except urllib.error.HTTPError as e:

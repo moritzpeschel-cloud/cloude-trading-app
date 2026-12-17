@@ -30,6 +30,7 @@ const log = (text, chips = [], kind = 'info', sym = null) => { S.journal.unshift
 const fmt = (sym, x) => U.fmtPrice(x, I.get(sym).dp), side = d => d > 0 ? 'KAUF' : 'VERKAUF';
 const eur = v => (v >= 0 ? '+' : '−') + Math.abs(v).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 
+M.setFeed((sym, now) => MT5.feed(sym, now));   // Broker-Kerzen als Ersatz, wenn Yahoo nicht liefert
 const brokerOk = () => B.mode !== 'mt5' || MT5.connected();
 // Verlust-Bremse: Rückgang vom Höchststand der Equity -> ab 10 % halbes Risiko, ab 20 % keine neuen Trades
 // Eigene Trades (Paper: alle; MT5: nur Magic 261118) – Grundlage für Euro-Limits, Tagesbilanz und Verlust-Bremse
@@ -97,11 +98,11 @@ function consistency(now = Date.now()) { const c = CFG.propConsist / 100, today 
 // Challenge-Simulator: alle 6 h aus dem Rückblick (nur mit echten Kursdaten)
 function challengeSim(force = false) { const now = Date.now();
   if (!force && S.sim && now - S.sim.at < 6 * 3600e3) return S.sim;
-  if (!force && M.status().source !== 'live') return (S.sim = { ok: false, at: now, note: 'nur mit echten Kursdaten (Datenquelle gerade nicht live)' });
-  const trades = [];
-  for (const sym of Object.keys(ST.PLAY)) { const m = S.markets[sym]; if (!m || (B.mode === 'mt5' && !MT5.offered(sym))) continue;
-    try { for (const t of BT.simulate(sym, m.h1, m.s, m.d1)) if (t.t >= now - 730 * 864e5) trades.push({ ...t, sym }); } catch (_) {} }
-  const f = PAPER.eurToCcy(1, CFG.riskCcy), r = CH.run(trades.map(t => ({ t: t.t, R: t.R })), { maxL: CFG.propMaxLoss, dayL: CFG.propDayLoss, share: CFG.propRiskShare, dayKey: propDayKey, minRisk: 1 });
+  const trades = [], real = sym => S.markets[sym] && (force || S.markets[sym].src !== 'sim');
+  if (!Object.keys(ST.PLAY).some(real)) return (S.sim = { ok: false, at: now, note: 'nur mit echten Kursdaten (Datenquelle gerade simuliert)' });
+  for (const sym of Object.keys(ST.PLAY)) { const m = S.markets[sym]; if (!real(sym) || (B.mode === 'mt5' && !MT5.offered(sym))) continue; const step = ST.playOf(sym) === 'rsi2' ? 864e5 : 3600e3;
+    try { for (const t of BT.simulate(sym, m.h1, m.s, m.d1)) if (t.t >= now - 730 * 864e5) trades.push({ ...t, sym, end: t.t + t.bars * step, grp: I.get(sym).group }); } catch (_) {} }
+  const f = PAPER.eurToCcy(1, CFG.riskCcy), r = CH.run(trades.map(t => ({ t: t.t, end: t.end, R: t.R, sym: t.sym, grp: t.grp })), { maxOpen: CFG.maxOpen, maxGroup: CFG.maxPerGroup, maxL: CFG.propMaxLoss, dayL: CFG.propDayLoss, share: CFG.propRiskShare, dayKey: propDayKey, minRisk: 1 });
   S.sim = { ...r, at: now, cur: PAPER.sym$(CFG.riskCcy), syms: [...new Set(trades.map(t => t.sym))], fx: f };
   if (r.ok && r.best != null && r.best < CFG.riskEur && S.simWarn !== r.best) { S.simWarn = r.best;
     log(`🧪 Challenge-Simulator: ${CFG.riskEur} ${PAPER.sym$(CFG.riskCcy)} je Trade verletzt die Grenzen zu oft – empfohlen höchstens ${r.best} ${PAPER.sym$(CFG.riskCcy)} (in den Einstellungen änderbar)`, [{ n: 'Time Machine', e: 'Challenge' }], 'cfg'); }
@@ -156,7 +157,7 @@ async function analyze(sym, sigIn = null, ctx = null) {
   if (!hypo && tm.bt && tm.bt.n >= 15) { S.expect = S.expect || {}; S.expect[sym] = tm.bt.avgR; }
   if (!B.acc()) B.load(CFG.startBalance); const acc = B.acc(), prices = priceMap(), eq = B.equity(prices);
   ctx = ctx || { cfg: CFG, acc, eq, positions: [...acc.pos, ...(acc.pend || [])], open: m.open, broker: brokerOk(), own: ownBook(), ...propCtx(eq), ...ddState(eq) };
-  ctx = { ...ctx, autoPause: DAILY.pausedUntil(sym), brokerOffers: B.mode === 'mt5' ? MT5.offered(sym) : true };
+  ctx = { ...ctx, src: m.src, mt5: B.mode === 'mt5', autoPause: DAILY.pausedUntil(sym), brokerOffers: B.mode === 'mt5' ? MT5.offered(sym) : true };
   // Kurssprung-Pause: bewegte sich der Markt in einer der letzten 2 Stundenkerzen > 3 ATR, 2 h lang keine neuen Einstiege in diesem Markt
   { const b = m.h1, j = H.lastClosed(b); let shock = { on: false, atr: 0, leftMin: 0 };
     for (let k = j; k > j - 2 && k > 15; k--) { const a14 = m.s.atr[k - 1], mv = Math.abs(b[k].c - b[k - 1].c) / (a14 || Infinity), left = Math.round((b[k].t + 3 * 3600e3 - now) / 60e3);
@@ -206,7 +207,7 @@ async function cycle() {
     for (const sym of wl) if (S.markets[sym]) S.analysts[sym] = H.analyst(sym, S.markets[sym]);
     // Ausstieg: offene Trades managen
     // Wiederholter Ausstieg nach einer Ablehnung wird still erneut gesendet (kein doppelter Eintrag/keine doppelte Mitteilung)
-    const mktZu = sym => (S.markets[sym] && S.markets[sym].open === false) || (B.mode === 'mt5' && MT5.closedFor(sym));
+    const mktZu = sym => (S.markets[sym] && S.markets[sym].open === false) || (B.mode === 'mt5' && (MT5.closedFor(sym) || !S.markets[sym] || S.markets[sym].src === 'sim'));   // MT5: nie mit simulierten Kursen Stops verschieben oder schließen
     const acts = H.manage(acc.pos.filter(p => !mktZu(p.sym)), S.markets, S.analysts, CFG, Date.now());   // geschlossener Markt: Stops/Ausstiege erst, wenn wieder gehandelt wird
     for (const a of acts) { if (a.close) { const again = a.p.closing === a.close; const h = B.close(a.p, S.markets[a.p.sym].price, a.close); if (again) continue; log(`${h.sym}: ${a.close} · ${eur(h.pnl)}`, [{ n: 'Ausstieg', e: a.close }], h.pnl >= 0 ? 'win' : 'loss', h.sym);
         NOTIFY({ id: 'close:' + h.id, kind: 'close', pnl: h.pnl, title: `${h.pnl >= 0 ? '🟢' : '🔴'} ${eur(h.pnl)} · ${h.sym}`, body: `Geschlossen · ${a.close}`, symbol: h.sym }); }
@@ -218,7 +219,7 @@ async function cycle() {
     const cands = (S.inject || sc.cand).slice(0, 4); S.inject = null; let focus = null, best = -1, acted = null;
     for (const c of cands) {
       const m = S.markets[c.sym], key = c.sym + '|' + c.bar + '|' + c.sig.dir;
-      let a; try { a = await analyze(c.sym, c.sig, { cfg: CFG, acc: B.acc(), eq, positions: [...B.acc().pos, ...(B.acc().pend || [])], open: m.open && !(B.mode === 'mt5' && MT5.closedFor(c.sym)), broker: brokerOk(), own: ownBook(), ...propCtx(eq), ...ddState(eq) }); }
+      let a; try { a = await analyze(c.sym, c.sig, { cfg: CFG, acc: B.acc(), eq, positions: [...B.acc().pos, ...(B.acc().pend || [])], open: m.open && !(B.mode === 'mt5' && MT5.closedFor(c.sym)), src: m.src, mt5: B.mode === 'mt5', broker: brokerOk(), own: ownBook(), ...propCtx(eq), ...ddState(eq) }); }
       catch (e) { log(`${c.sym}: Analyse fehlgeschlagen (${String(e.message || e).slice(0, 80)}) – Signal übersprungen`, [], 'skip', c.sym); continue; }   // ein Markt darf den Zyklus nicht anhalten
       if (a.grade > best) { best = a.grade; focus = a; }
       if (S.dup.has(key)) { a.decision = acc.pos.some(p => p.sym === c.sym) ? 'Trade zu diesem Signal läuft bereits' : 'Signal wurde bereits entschieden'; continue; }   // dieses Signal (Kerze) wurde schon entschieden
@@ -347,4 +348,4 @@ async function dailyReport(manual = false) {
   NOTIFY({ id: 'daily:' + rep.date, kind: 'report', color: rep.findings.some(f => f.lvl === 'warn') || rep.actions.length ? 'red' : 'neutral', title: `📋 Tagesbericht ${d}: ${t.closed ? eur(t.pnl) + ' · ' + t.closed + ' Trade(s)' : 'keine Trades'}`, body: String(top).slice(0, 200) });
   return rep; }
 const calHealth = () => { const N = require('./news'), c = N.calendarPause(); return { ok: c.ok, paused: c.paused, next: c.next ? { title: c.next.title, t: new Date(c.next.t).toISOString() } : null, note: c.note }; };
-module.exports = { _propDay: propDay, _consistency: consistency, _sim: challengeSim, _prop: propState, _propReset: () => { PROP = { key: null, peak: 0 }; }, _eq24: () => EQ24, _ownBook: ownBook, dailyReport, reports: () => DAILY.reports(), calHealth, mt5Health, mt5Note: o => MT5.note(o), mt5Sync, mt5Poll: () => withCfg(MT5.poll()), _alarms: alarms, start, stop, cycle, snapshot, analyze, setConfig, addAlarm, delAlarm, closeAll, closeOne, resetAccount, cfg: () => CFG, _S: S };
+module.exports = { _propDay: propDay, _consistency: consistency, _sim: challengeSim, _prop: propState, _propReset: () => { PROP = { key: null, peak: 0 }; }, _eq24: () => EQ24, _ownBook: ownBook, dailyReport, reports: () => DAILY.reports(), calHealth, mt5Health, mt5Note: o => MT5.note(o), mt5Sync, mt5Bars: b => MT5.bars(b), mt5Poll: () => withCfg(MT5.poll()), _alarms: alarms, start, stop, cycle, snapshot, analyze, setConfig, addAlarm, delAlarm, closeAll, closeOne, resetAccount, cfg: () => CFG, _S: S };

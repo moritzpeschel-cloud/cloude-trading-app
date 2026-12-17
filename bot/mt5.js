@@ -67,7 +67,22 @@ const pending = () => S ? S.queue.filter(c => c.cmd === 'open').map(c => { const
 function acc() { if (!S) return null; const eq = equity();
   return { start: S.start ?? eq, balance: S.account ? toEur(S.account.balance) : eq, pos: S.positions, orders: S.orders, hist: S.hist, curve: S.curve, dayStart: S.dayStart || { date: U.berlin().date, eq }, src: null, mt5: true, pend: pending() }; }
 // ---------- Brücke ----------
-function poll() { if (!S) load(); const now = Date.now(); S.queue = S.queue.filter(c => now - c.t < 10 * 60e3); return { cmds: S.queue, magic: MAGIC, watch: I.watchlist() }; }
+// ---------- Broker-Kursdaten (Brücke ab 1.5) ----------
+// Ersatz-Datenquelle, wenn Yahoo nicht liefert (z. B. HTTP 429): Stunden- und Tageskerzen direkt vom MT5-Terminal.
+// Nur im Speicher (nach einem Server-Neustart fordert der Server die volle Historie neu an). Stundenkerzen: Serverzeit → UTC,
+// Tageskerzen behalten das Datum des Broker-Tages (00:00 UTC des Datums).
+const FEED = {}, FEED_MAX = { h1: 20000, d1: 2000 }, FEED_MIN = 220, FEED_STALE = 10 * 60e3;
+function feedPut(sym, tf, rows, now) { const f = FEED[sym] = FEED[sym] || { h1: [], d1: [], t: 0 }, off = (S.srvOffH ?? DEF_OFF_H) * 3600e3;
+  const bars = (Array.isArray(rows) ? rows : []).filter(r => Array.isArray(r) && r.length >= 5 && r.slice(0, 5).every(x => isFinite(+x)) && +r[2] >= +r[3] && +r[4] > 0)
+    .map(r => ({ t: +r[0] * 1000 - (tf === 'h1' ? off : 0), o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] || 0 })).sort((a, b) => a.t - b.t);
+  if (!bars.length) return; const from = bars[0].t; f[tf] = f[tf].filter(b => b.t < from).concat(bars).slice(-FEED_MAX[tf]); f.t = now; }
+function feed(sym, now = Date.now()) { const f = FEED[sym]; if (!f || f.h1.length < FEED_MIN || f.d1.length < 30 || now - f.t > FEED_STALE) return null;
+  const px = S && S.lastPx && S.lastPx[sym]; return { h1: f.h1.map(b => ({ ...b })), d1: f.d1.map(b => ({ ...b })), price: px || f.h1[f.h1.length - 1].c, src: 'mt5' }; }
+function bars(b) { if (!S) load(); const now = Date.now(); let n = 0; for (const [sym, x] of Object.entries(b || {}).slice(0, 3)) if (I.get(sym) && x) { feedPut(sym, 'h1', x.h1, now); feedPut(sym, 'd1', x.d1, now); n++; } return { ok: true, n }; }
+const feedStatus = () => Object.fromEntries(Object.entries(FEED).map(([k, f]) => [k, { h1: f.h1.length, d1: f.d1.length, ageS: Math.round((Date.now() - f.t) / 1000) }]));
+// Welche Märkte braucht der Server? „full“ = noch keine Historie → Brücke schickt die lange Historie, sonst nur die letzten Kerzen
+const feedWant = () => { const w = I.watchlist().filter(x => !S || !S.brokerSyms || S.brokerSyms.includes(x)); return { want: w, full: w.filter(x => !FEED[x] || FEED[x].h1.length < FEED_MIN || FEED[x].d1.length < 30) }; };
+function poll() { if (!S) load(); const now = Date.now(); S.queue = S.queue.filter(c => now - c.t < 10 * 60e3); return { cmds: S.queue, magic: MAGIC, watch: I.watchlist(), feed: feedWant() }; }
 function sync(b, ourPrices = {}) {
   if (!S) load();
   const now = Date.now(); S.lastSync = now; DIAG.bridgeError = null; DIAG.authFail = null; const a = b.account || {};
@@ -78,6 +93,8 @@ function sync(b, ourPrices = {}) {
   S.peakAcc = Math.max(S.peakAcc || 0, +b.peak || 0, S.account.equity, S.account.balance);
   // Tagesergebnisse des ganzen Kontos (Brücke ab 1.4) – für die Konsistenz-Regel
   if (b.daypnl && typeof b.daypnl === 'object') S.dayPnl = Object.fromEntries(Object.entries(b.daypnl).filter(([k, v]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && isFinite(+v)).slice(-120).map(([k, v]) => [k, +v]));
+  if (b.bars && typeof b.bars === 'object') for (const [sym, x] of Object.entries(b.bars)) if (I.get(sym) && x) { feedPut(sym, 'h1', x.h1, now); feedPut(sym, 'd1', x.d1, now); }
+  S.lastPx = Object.fromEntries(Object.entries(b.prices || {}).filter(([, v]) => +v > 0).map(([k, v]) => [k, +v]));
   if (b.prices && Object.keys(b.prices).length) S.brokerSyms = Object.keys(b.prices).sort();   // Märkte, die der Broker tatsächlich anbietet (Brücke liefert Kurse)
   // Versatz Broker-Kurs vs. Bot-Kurs je Symbol (geglättet)
   for (const [sym, px] of Object.entries(b.prices || {})) { const o = ourPrices[sym]; if (!(px > 0) || !(o > 0)) continue; const d = px - o; if (Math.abs(d) / o > .05) continue; S.offset[sym] = S.offset[sym] == null ? d : S.offset[sym] * .8 + d * .2; }
@@ -112,6 +129,6 @@ const dayPnl = () => S && S.dayPnl ? Object.fromEntries(Object.entries(S.dayPnl)
 const peakEur = () => S && S.peakAcc ? toEur(S.peakAcc) : 0;
 const ensure = () => { if (!S) load(); };
 const offered = sym => !S || !S.brokerSyms || S.brokerSyms.includes(sym);
-const status = () => S ? { brokerSyms: S.brokerSyms || null, srvOffH: S.srvOffH ?? null, diag: { ...DIAG }, connected: connected(), lastSync: S.lastSync || null, account: S.account, blocked: S.blocked || null, queue: S.queue.length, magic: MAGIC, offset: Object.fromEntries(Object.entries(S.offset).map(([k, v]) => [k, U.round(v, 5)])) } : { connected: false };
+const status = () => S ? { feed: feedStatus(), brokerSyms: S.brokerSyms || null, srvOffH: S.srvOffH ?? null, diag: { ...DIAG }, connected: connected(), lastSync: S.lastSync || null, account: S.account, blocked: S.blocked || null, queue: S.queue.length, magic: MAGIC, offset: Object.fromEntries(Object.entries(S.offset).map(([k, v]) => [k, U.round(v, 5)])) } : { connected: false };
 module.exports = { mode: 'mt5', load, save, reset() { throw new Error('MT5-Konto kann nicht zurückgesetzt werden – im Demo-Konto beim Broker zurücksetzen'); }, open, placeLimit, close, tick, equity, mark, stats, acc,
-  setFx: p => { if (p > .5 && p < 2) EURUSD = p; }, toEur: require('./broker').toEur, poll, sync, status, connected, cancel, note, offered, peakEur, closedFor, CLOSED_RE, dayPnl, MAGIC, _S: () => S };
+  setFx: p => { if (p > .5 && p < 2) EURUSD = p; }, toEur: require('./broker').toEur, poll, sync, status, connected, cancel, note, offered, peakEur, closedFor, CLOSED_RE, dayPnl, feed, feedStatus, bars, MAGIC, _S: () => S };

@@ -32,7 +32,7 @@ const FAILS = new Map(); let GFAIL = []; const WIN = 15 * 60e3;
 const ipOf = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').map(x => x.trim()).filter(Boolean).pop() || '';
 const blocked = ip => { const n = Date.now(); GFAIL = GFAIL.filter(t => n - t < WIN); const f = (FAILS.get(ip) || []).filter(t => n - t < WIN); FAILS.set(ip, f); return f.length >= 5 || GFAIL.length >= 50; };
 const fail = ip => { FAILS.get(ip).push(Date.now()); GFAIL.push(Date.now()); };
-function body(req) { return new Promise((ok, no) => { let n = 0, b = []; req.on('data', c => { n += c.length; if (n > MAX_BODY) { no(new Error('zu groß')); req.destroy(); } else b.push(c); });
+function body(req, max = MAX_BODY) { return new Promise((ok, no) => { let n = 0, b = []; req.on('data', c => { n += c.length; if (n > max) { no(new Error('zu groß')); req.destroy(); } else b.push(c); });
   req.on('end', () => { try { ok(JSON.parse(Buffer.concat(b).toString() || '{}')); } catch (e) { no(e); } }); req.on('error', no); }); }
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); let p = u.pathname;
@@ -90,6 +90,7 @@ const server = http.createServer(async (req, res) => {
       if (!engine) return send(res, 503, { error: 'Engine ist aus' });
       if (p === '/api/mt5/poll') { engine.mt5Note({ poll: Date.now() }); return send(res, 200, engine.mt5Poll()); }
       if (p === '/api/mt5/hello' && req.method === 'POST') { const b = await body(req); engine.mt5Note({ hello: Date.now(), bridgeError: String(b.error || '').slice(0, 200) || null, bridgeVersion: String(b.version || '').slice(0, 20) }); return send(res, 200, { ok: true }); }
+      if (p === '/api/mt5/bars' && req.method === 'POST') return send(res, 200, engine.mt5Bars(await body(req, 4 * 1024 * 1024)));   // Kurshistorie eines Marktes (Brücke ab 1.5)
       if (p !== '/api/mt5/sync') return send(res, 404, { error: 'not found' });
       if (req.method !== 'POST') return send(res, 405, { error: 'POST erwartet' });
       return send(res, 200, engine.mt5Sync(await body(req)));

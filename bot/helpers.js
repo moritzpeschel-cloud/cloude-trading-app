@@ -114,6 +114,8 @@ function risiko(sym, sig, plan, tm, an, nw, ctx) {
   if (ctx.dd != null) add(ctx.dd < .20, 'Verlust-Bremse', ctx.dd >= .20 ? `Rückgang ${(ctx.dd * 100).toFixed(1)} % vom Höchststand – neue Trades pausiert` : ctx.dd >= .10 ? `Rückgang ${(ctx.dd * 100).toFixed(1)} % – halbes Risiko` : `Rückgang ${(ctx.dd * 100).toFixed(1)} % – normal`);
   if (ctx.broker === false) add(false, 'MT5 verbunden', 'Brücke meldet sich nicht – Order wird nicht gesendet');
   add(open, 'Markt offen', open ? 'Handelszeit' : 'Markt geschlossen / Daten veraltet');
+  if (ctx.mt5 && ctx.src === 'sim') add(false, 'Echte Kursdaten', 'Kursquelle liefert gerade nicht (Simulator) – mit simulierten Kursen wird nie an MT5 gesendet');
+  if (ctx.src === 'mt5' && sig.tf === '1d') add(false, 'Getestete Datenbasis', 'RSI-2 ist nur mit Kassa-Tagesschlusskursen getestet – mit Broker-Tageskerzen (Schluss um Mitternacht) kein Handel');
   if (cfg.riskMode === 'eur' && ctx.own) {   // wie trader-risk: Verluste heute + offenes Risiko bis zu den Stops + diese Order ≤ Tageslimit (nur eigene Trades)
     const o = ctx.own, newR = ctx.newRisk || 0, day = o.realizedLoss + o.openRisk, sum = Math.max(day, o.used24 || 0) + newR;
     const dLim = B.ccyToEur(cfg.maxDailyLossEur, cfg.riskCcy), cc = v => `${B.eurToCcy(v, cfg.riskCcy).toFixed(2)} ${B.sym$(cfg.riskCcy)}`;
